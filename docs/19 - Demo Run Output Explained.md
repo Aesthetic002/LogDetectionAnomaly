@@ -9,6 +9,8 @@ status: explains run demo_0918 (python scripts/demo.py, 2026-10-22 09:18 IST)
 
 Related: [[16 - Fault Catalogue Explained]] · [[17 - How to Run]] · [[14 - Metrics and Baselines]]
 
+> **Older run.** `demo_0918` predates the November fixes to connection handling and the topology. The format below is unchanged, but current numbers differ; see [[16 - Fault Catalogue Explained#Results from the quick demo run|the latest results]].
+
 What every line of the terminal output of `python scripts/demo.py` means, using the latest run, **`demo_0918`** (22 Oct 2026, 09:18 IST, about 7 minutes of traffic at 20 requests/s). It also covers what to say about each number in a review, and which numbers need a caveat.
 
 ## Table of Contents

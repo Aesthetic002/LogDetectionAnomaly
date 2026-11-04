@@ -39,7 +39,7 @@ from logpulse.parsing.drain_parser import is_severe, level_class
 from logpulse.paths import PAD, UNSEEN
 
 DEFAULTS = {
-    "h": 10, "g": 9, "p": 0.95, "tau": 0.6,
+    "h": 10, "g": 9, "p": 0.9999, "tau": 0.6,
     "reorder_delay": 2.0, "idle_timeout": 5.0,
     "b1_debounce": 10.0, "b2_window": 60.0, "b2_threshold": 0.05, "b2_min": 20,
     "b3_interval": 10.0, "b3_failures": 3,
@@ -386,7 +386,7 @@ class Pipeline:
         with self.lock:
             if self.closed:
                 return
-            if export_to is not None:
+            if export_to is not None and self.stats["processed"]:  # nothing new: keep the last export
                 self.export(export_to)
             self.closed = True
             self.con.commit()

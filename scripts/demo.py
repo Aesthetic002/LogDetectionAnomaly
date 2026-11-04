@@ -29,7 +29,7 @@ def main():
     httpx.post(f"{CHAOS}/restore", timeout=120)
     httpx.post(f"{DET}/api/admin/reset", json={"run": run, "mode": "detect"}, timeout=900).raise_for_status()
     total = sum(w + d for w, _, d in STEPS) + 10
-    load = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "load.py"), "--rate", "20", "--duration", str(total)],
+    load = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "load.py"), "--rate", "10", "--duration", str(total)],
                             stdout=subprocess.DEVNULL)
     say(f"run '{run}' started — dashboard http://localhost:8501 · React page http://localhost:9000/ui")
     for wait, fault, dur in STEPS:

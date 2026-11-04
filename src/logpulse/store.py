@@ -61,7 +61,9 @@ def connect(path: Path | str, readonly: bool = False) -> sqlite3.Connection:
         path.parent.mkdir(parents=True, exist_ok=True)
         con = sqlite3.connect(path, check_same_thread=False, timeout=30)
         con.execute("PRAGMA journal_mode=WAL")
-        con.execute("PRAGMA synchronous=NORMAL")
+        # Run DBs are exported when a run ends, so never block the pipeline on a disk flush:
+        # a stall in the Docker VM's disk would otherwise freeze ingestion and scoring.
+        con.execute("PRAGMA synchronous=OFF")
         con.executescript(SCHEMA)
     con.row_factory = sqlite3.Row
     return con

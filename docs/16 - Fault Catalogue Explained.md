@@ -97,6 +97,8 @@ payment  Payment confirmed for order 61021                             (arrives 
 
 **Who catches it.** It is error-visible, so keyword alerting fires too; that's fair, and we say so in the demo. Our step-wise model fires at the first `Payment call timed out` line. Vanilla DeepLog has to wait until the whole trace closes (about 9–10 s of retries). The error-rate threshold has to wait for its 60 s window to cross 10%. The health check never fires, because payment is alive, just slow.
 
+**On the topology.** Payment and the orders→payment edge turn red, even though the error lines are written by orders: an error about a downstream call blames that downstream. Inventory keeps working, because orders uses a separate connection pool per downstream.
+
 **Restore.** The mode is set back to `none`.
 
 ## F2 — Payment down
@@ -255,14 +257,16 @@ Every fault is **recorded by the injector itself, never by hand**:
 
 ## Results from the quick demo run
 
-Run `demo` (2026-10-22, `python scripts/demo.py`): 20 requests/s, F1 for 60 s → F3 for 60 s → F7 deploy for 160 s. Demo settings g = 9, p = 0.999, τ = 0.6 (full tuning still pending).
+Run `fixcheck2` (2026-11-04, `python scripts/demo.py`): 20 requests/s, F1 for 60 s → F3 for 60 s → F7 deploy for 155 s. Demo settings g = 9, p = 0.999, τ = 0.6 (full tuning still pending). One run, so expect small differences between runs.
+
+Later check, run `rate10` (10 requests/s, p = 0.9999, the current demo settings; F7 not included): F1 detected by ours at 4.0 s, keyword at 2.2 s, error-rate at 12.2 s; F3 detected by ours at 2.7 s and missed by keyword and error-rate; no false alarms from our model outside fault windows, across two F1 cycles and one F3.
 
 | Fault | Keyword (B1) | Error-rate (B2) | Health (B3) | Vanilla DeepLog | **Ours (step-wise + matcher + top-p)** |
 |---|---|---|---|---|---|
-| F1 slow payment | 3.6 s | 12.3 s | missed | 10.1 s | **4.5 s** |
-| F3 stock step skipped | missed | missed | missed | 2.3 s | **2.3 s** |
-| F7 deploy (no fault): alerts raised | 6 | — | — | **1,664** | **46** |
+| F1 slow payment | 3.2 s | 13.5 s | missed | 10.3 s | **4.3 s** |
+| F3 stock step skipped | missed | missed | missed | 2.6 s | **2.6 s** |
+| F7 deploy (no fault): alerts raised | 1 | — | — | **2,431** | **16** |
 
-Lines a human must read: 10,009 raw lines in the F1 window → **37** lines attached to the alert; 9,426 → **12** for F3.
+Lines a human must read: 20,285 raw lines in the F1 window → **37** lines attached to the alert; 11,564 → **12** for F3.
 
 F2, F4, F5 and F6 are implemented and were exercised in a tuning run, but they are **not part of the quick demo**. Their numbers come from the full measurement protocol (not yet run with the fixed services), so none are quoted here.

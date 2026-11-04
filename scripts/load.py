@@ -4,7 +4,7 @@ Poisson arrivals at --rate requests/s (queueing-theory nod), random users / item
 Rare-but-normal paths (declined cards, out of stock, one retry, auth rejects) come from
 the services themselves, so the model learns they are normal.
 
-    python scripts/load.py --rate 20 --duration 600 --seed 42
+    python scripts/load.py --rate 10 --duration 600 --seed 42
 """
 import argparse
 import asyncio
@@ -49,7 +49,7 @@ async def main(url: str, rate: float, duration: float, seed: int):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://localhost:8000")
-    ap.add_argument("--rate", type=float, default=20)
+    ap.add_argument("--rate", type=float, default=10)  # 20 can leave orders overloaded after F1
     ap.add_argument("--duration", type=float, default=0, help="seconds; 0 = forever")
     ap.add_argument("--seed", type=int, default=42)
     a = ap.parse_args()

@@ -77,7 +77,7 @@ Example: orders prints `Calling payment to charge order 52811 amount 998.00` for
 | 11 | **Score at close** | `detector.py` `_close` | Vanilla DeepLog, the ablation variants and Random Forest score the whole trace |
 | 12 | **Alert** | `detector.py` `_alert` | One alert per detector per trace, with expected top-5, observed event, probability, reason, raw line reference, model and template versions |
 | 13 | **Verdict** | `eval/live.py` | Alert vs ground truth → TRUE POSITIVE / FALSE POSITIVE; time to detect; false alarms per hour |
-| 14 | **Show** | `dashboard/app.py`, `dashboard/react/index.html` | Panels read `/api/*`; any alert → raw lines → model decision → verdict |
+| 14 | **Show** | `dashboard/app.py`, `dashboard/react/index.html`, `online/ingest_api.py` `blamed_service` | Panels read `/api/*`; any alert → raw lines → model decision → verdict. Topology colours blame the service an error is about (`Payment call timed out`, written by orders, reddens payment); other alerts stay with the service that logged them |
 
 ## The nine detectors
 
@@ -91,7 +91,7 @@ All run at the same time on the same stream (fair comparison). Names match the `
 | `rf` | Random Forest on event counts | trace close | count as UNSEEN | trained on labelled tuning-run traces |
 | `deeplog_vanilla` | DeepLog as in the paper | trace close | **anomaly** (P1) | actual event not in top-9 |
 | `deeplog_matcher` | + improvement 1 | trace close | matcher (P4) | top-9 |
-| `deeplog_topp` | + improvement 2 | trace close | anomaly (P1) | top-p (p = 0.999) |
+| `deeplog_topp` | + improvement 2 | trace close | anomaly (P1) | top-p (p = 0.9999) |
 | `deeplog_both` | + 1 + 2 | trace close | matcher (P4) | top-p |
 | `deeplog_full` | **ours: + 1 + 2 + 3** | **every event** (step-wise) | matcher (P4) | top-p |
 
@@ -101,9 +101,9 @@ The four middle DeepLog variants exist for the ablation study; the dashboard foc
 
 | Improvement | Problem it fixes | Code | Shown by |
 |---|---|---|---|
-| 1. Semantic template matcher | A harmless redeploy rewords log messages → vanilla DeepLog alerts on every request | `models/template_matcher.py`; used in `online/detector.py` `_match` / `_tok_p4`; offline BGL experiment in `eval/experiments.py` `e10_bgl` | F7 in the demo (vanilla 1,664 alerts vs ours 46); BGL F1 0.19 (vanilla) → 0.73 (matcher + top-p) |
+| 1. Semantic template matcher | A harmless redeploy rewords log messages → vanilla DeepLog alerts on every request | `models/template_matcher.py`; used in `online/detector.py` `_match` / `_tok_p4`; offline BGL experiment in `eval/experiments.py` `e10_bgl` | F7 in the demo (vanilla 2,431 alerts vs ours 16); BGL F1 0.19 (vanilla) → 0.73 (matcher + top-p) |
 | 2. Adaptive top-p | Fixed top-g accepts implausible events after confident steps and rejects normal ones after branchy steps | `models/deeplog.py` `StepStats.steps_topp`, `allowed_set` | Table D2 (E11); `deeplog_topp` in the ablation |
-| 3. Step-wise scoring | Session-close scoring waits for the request to finish; error-rate waits for a 60 s window | `online/detector.py` `_score_steps` | F1 in the demo: ours 4.5 s vs vanilla 10.1 s vs error-rate 12.3 s |
+| 3. Step-wise scoring | Session-close scoring waits for the request to finish; error-rate waits for a 60 s window | `online/detector.py` `_score_steps` | F1 in the demo: ours 4.3 s vs vanilla 10.3 s vs error-rate 13.5 s |
 
 ## Repository map
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 import traceback
@@ -31,6 +32,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from logpulse import store
 from logpulse.eval import live
 from logpulse.online.detector import BASELINES, MODEL_DETECTORS, Pipeline
+from logpulse.online.sessionizer import CALL_RE
 from logpulse.paths import ARTIFACTS, LIVE_RUNS, ROOT, RUNS
 
 ART_DIR = Path(os.environ.get("LOGPULSE_ARTIFACTS", ARTIFACTS / "demo"))
@@ -61,9 +63,12 @@ def start(run: str, mode: str):
 def _loop():
     while not state["stop"].is_set():
         p = state["pipeline"]
+        t0 = time.time()
         try:
             if p is not None:
                 p.tick()
+                if time.time() - t0 > 2:
+                    print(f"[detector] slow tick: {time.time() - t0:.1f}s", flush=True)
         except Exception:  # keep ingesting even if one batch is bad
             state["errors"] += 1
             traceback.print_exc()
@@ -120,6 +125,21 @@ def _now(con, replay: bool) -> float:
     return con.execute("SELECT MAX(received_at) FROM raw_lines").fetchone()[0] or time.time()
 
 
+def _touched_so_far(con, tids: list) -> pd.DataFrame:
+    """Services each trace has logged from or called, from its lines so far. Step-wise alerts fire
+    while a request is still running (F1 retries for ~9 s), before it has a row in `sessions`."""
+    rows: dict = {t: (set(), set()) for t in tids}
+    if tids:
+        for tid, svc, msg in con.execute(
+                f"SELECT trace_id, service, msg FROM raw_lines WHERE trace_id IN ({','.join('?' * len(tids))})", tids):
+            rows[tid][0].add(svc)
+            m = CALL_RE.match(msg)
+            if m:
+                rows[tid][1].add(m.group(1))
+    return pd.DataFrame([(t, ",".join(sorted(s)), ",".join(sorted(c))) for t, (s, c) in rows.items()],
+                        columns=["trace_id", "services", "called"])
+
+
 def _rows(cur) -> list[dict]:
     return [dict(r) for r in cur.fetchall()]
 
@@ -138,16 +158,34 @@ def status(run: str | None = None):
     return out
 
 
+BLAME_RE = re.compile(r"^(Payment|Inventory|Orders) (call timed out|service unreachable|service call failed|returned status)")
+
+
+def blamed_service(service: str, template: str | None) -> str:
+    """An error about a downstream call blames that downstream; anything else stays with the
+    service that logged it (e.g. F3's out-of-order 'Calling payment' stays on orders)."""
+    m = BLAME_RE.match(template or "")
+    return m.group(1).lower() if m else service
+
+
 @app.get("/api/services")
 def services(run: str | None = None, detector: str = PRIMARY):
     con, p, replay = _con(run)
     now = _now(con, replay)
     lps = dict(con.execute("SELECT service, COUNT(*) / 10.0 FROM raw_lines WHERE received_at > ? GROUP BY service",
                            (now - 10,)).fetchall())
-    anom = dict(con.execute("SELECT service, COUNT(DISTINCT trace_id) FROM alerts WHERE detector = ? AND ts > ? "
-                            "GROUP BY service", (detector, now - 60)).fetchall())
-    recent = dict(con.execute("SELECT service, COUNT(DISTINCT trace_id) FROM alerts WHERE detector = ? AND ts > ? "
-                              "GROUP BY service", (detector, now - 30)).fetchall())
+    # Blame the service an alert is about, not just the one that wrote the line: when orders logs
+    # "Payment call timed out", payment is the slow one (F1), so payment and its edge go red.
+    anom_t: dict = {}
+    recent_t: dict = {}
+    for svc, tid, tpl, ts in con.execute("SELECT service, trace_id, observed_template, ts FROM alerts "
+                                         "WHERE detector = ? AND ts > ?", (detector, now - 60)).fetchall():
+        b = blamed_service(svc, tpl)
+        anom_t.setdefault(b, set()).add(tid)
+        if ts > now - 30:
+            recent_t.setdefault(b, set()).add(tid)
+    anom = {k: len(v) for k, v in anom_t.items()}
+    recent = {k: len(v) for k, v in recent_t.items()}
     traces = dict(con.execute("SELECT service, COUNT(DISTINCT trace_id) / 10.0 FROM events WHERE ts > ? "
                               "GROUP BY service", (now - 12,)).fetchall())
     health = dict(p.b3_state) if p is not None else {}
@@ -159,7 +197,7 @@ def services(run: str | None = None, detector: str = PRIMARY):
         nodes.append({"id": s, "lines_per_s": round(lps.get(s, 0.0), 1), "anomalous_per_min": anom.get(s, 0),
                       "health": health.get(s, "?"), "color": color, "infra": s in TOPOLOGY["infra"]})
     edges = [{"source": a, "target": b, "req_per_s": round(traces.get(b, 0.0), 1) if b != "db" else None,
-              "anomalous": recent.get(b, 0) > 0} for a, b in TOPOLOGY["edges"]]
+              "anomalous": recent.get(b, 0) >= 3} for a, b in TOPOLOGY["edges"]]  # same bar as a red node
     con.close()
     return {"nodes": nodes, "edges": edges, "now": now}
 
@@ -226,9 +264,7 @@ def alerts(limit: int = 50, detector: str | None = None, run: str | None = None)
     q = "SELECT * FROM alerts" + (" WHERE detector = ?" if detector else "") + " ORDER BY ts DESC LIMIT ?"
     a = pd.read_sql_query(q, con, params=(detector, limit) if detector else (limit,))
     gt = pd.read_sql_query("SELECT * FROM ground_truth", con)
-    tids = [t for t in a["trace_id"].dropna().unique()]
-    sess = pd.read_sql_query(f"SELECT * FROM sessions WHERE trace_id IN ({','.join('?' * len(tids))})", con,
-                             params=tids) if tids else pd.DataFrame(columns=["trace_id", "services", "called"])
+    sess = _touched_so_far(con, [t for t in a["trace_id"].dropna().unique()])
     con.close()
     m = live.map_alerts(a, gt, sess)
     gt_by_id = gt.set_index("fault_id").to_dict("index") if len(gt) else {}

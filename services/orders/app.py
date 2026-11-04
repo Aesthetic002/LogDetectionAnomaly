@@ -28,11 +28,19 @@ fault = {"mode": os.environ.get("FAULT_MODE", "none")}
 install(app, fault)
 
 
+# One long-lived client per downstream (bulkhead): a slow payment (F1) cannot use up the
+# connections inventory calls need. No connection cap, so slow calls never leave requests
+# waiting for a pool slot; creating a client per call instead costs too much CPU under load.
+_LIMITS = httpx.Limits(max_connections=None, max_keepalive_connections=200)
+_clients = {INVENTORY_URL: httpx.AsyncClient(timeout=CALL_TIMEOUT, limits=_LIMITS),
+            PAYMENT_URL: httpx.AsyncClient(timeout=CALL_TIMEOUT, limits=_LIMITS)}
+
+
 async def call(url: str, body: dict) -> httpx.Response:
-    """A fresh client per call: a shared pool can be exhausted by slow calls during a fault
-    (F1) and never recover, which would silently cut orders off from every downstream."""
-    async with httpx.AsyncClient(timeout=CALL_TIMEOUT) as c:
-        return await c.post(url, json=body, headers=trace_headers())
+    base = INVENTORY_URL if url.startswith(INVENTORY_URL) else PAYMENT_URL
+    return await _clients[base].post(url, json=body, headers=trace_headers())
+
+
 order_ids = itertools.count(random.randint(10_000, 50_000))
 
 

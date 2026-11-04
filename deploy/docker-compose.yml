@@ -47,6 +47,9 @@ services:
     logging: *fluent
   db:
     image: postgres:16
+    # Throwaway stock table (re-seeded on every start): never let a slow disk flush hold row locks,
+    # or a Docker VM disk stall shows up as fake inventory failures.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
     environment: [POSTGRES_USER=app, POSTGRES_PASSWORD=app, POSTGRES_DB=shop]
   fluent-bit:
     image: fluent/fluent-bit:3.1

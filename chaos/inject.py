@@ -134,7 +134,7 @@ def _iso(t: float | None) -> str:
 
 def _record(row: dict, final: bool):
     try:
-        httpx.post(f"{DETECTOR_URL}/api/ground_truth", json=row, timeout=5)
+        httpx.post(f"{DETECTOR_URL}/api/ground_truth", json=row, timeout=30)
     except httpx.HTTPError as e:
         print("[chaos] could not notify detector:", e, flush=True)
     if final:

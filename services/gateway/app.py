@@ -16,6 +16,8 @@ log = get_logger()
 app = FastAPI()
 fault = {"mode": os.environ.get("FAULT_MODE", "none")}
 install(app, fault)
+# long-lived client without a connection cap (see orders/app.py)
+client = httpx.AsyncClient(timeout=8.0, limits=httpx.Limits(max_connections=None, max_keepalive_connections=200))
 
 
 class Checkout(BaseModel):
@@ -39,8 +41,7 @@ async def checkout(c: Checkout):
     log.info(f"Auth ok for user {c.user}")
     log.info("Forwarding order to orders service")
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:  # no shared pool to exhaust
-            r = await client.post(f"{ORDERS_URL}/orders", json=c.model_dump(), headers=trace_headers())
+        r = await client.post(f"{ORDERS_URL}/orders", json=c.model_dump(), headers=trace_headers())
     except httpx.HTTPError as e:
         log.error(f"Orders service call failed: {type(e).__name__}")
         return respond(502, {"error": "orders unavailable"}, t0)

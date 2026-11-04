@@ -90,23 +90,23 @@ What the script does, with timings:
 
 | Time | Step | What to point at on the dashboard |
 |---|---|---|
-| 0:00 | New run starts, 20 requests/s of normal traffic | Topology all green; log wall scrolling; event chips |
-| 1:00 | **F1 slow payment** for 60 s | Payment/orders turn red; alert card; keyword alert also lights (fair) |
+| 0:00 | New run starts, 10 requests/s of normal traffic | Topology all green; log wall scrolling; event chips |
+| 1:00 | **F1 slow payment** for 60 s | Payment and the orders→payment edge turn red, the rest stays green; alert card; keyword alert also lights (fair) |
 | 2:30 | **F3 skip stock step** for 60 s | Inventory goes quiet, all responses 200, keyword and error-rate **dark**, our model lit; alert "expected Calling inventory… observed Calling payment…" |
 | 4:00 | **F7 deploy reworded logs** for ~2.5 min | Scoreboard line "vanilla DeepLog N · ours M": vanilla climbs fast, ours stays low; Template library shows "new → matched to E19 (0.86)" |
 | 7:00 | Rollback, export, scoring | Terminal prints the table below and writes incident reports |
 
-At the end the terminal prints a summary, for example (run `demo`):
+At the end the terminal prints a summary, for example (run `fixcheck2`, recorded at 20 requests/s and p = 0.999, so a run now shows about half the F7 alerts):
 
 ```text
 Time to detect per fault (from injector's start timestamp):
 detector           B1_keyword B2_error_rate B3_health deeplog_vanilla deeplog_full
-F1_payment_latency       3.6s         12.3s    missed           10.1s         4.5s
-F3_skip_reserve        missed        missed    missed            2.3s         2.3s
+F1_payment_latency       3.2s         13.5s    missed           10.3s         4.3s
+F3_skip_reserve        missed        missed    missed            2.6s         2.6s
 
-F7 deploy (160s, no real fault): alerts raised
-  deeplog_vanilla    1664
-  deeplog_full         46
+F7 deploy (155s, no real fault): alerts raised
+  deeplog_vanilla    2431
+  deeplog_full         16
 ```
 
 Incident reports for the run land in `reports/incidents/<run>__<fault_id>.md`.
@@ -134,7 +134,7 @@ Details of each fault: [[16 - Fault Catalogue Explained]].
 
 ```bash
 # load in one terminal (Ctrl+C to stop); --duration 0 = forever
-.venv/Scripts/python scripts/load.py --rate 20
+.venv/Scripts/python scripts/load.py --rate 10
 
 # start a fault for 60 s (auto-restores), in another terminal
 curl -X POST "http://localhost:9100/faults/F3?duration=60"
@@ -196,7 +196,7 @@ Detector settings live in `artifacts/demo/config.json`:
 | Key | Meaning | Current |
 |---|---|---|
 | `g` | vanilla DeepLog top-g | 9 |
-| `p` | our top-p threshold | 0.999 |
+| `p` | our top-p threshold | 0.9999 (0.999 flagged rare restock events) |
 | `tau` | matcher similarity threshold | 0.6 |
 | `b1_debounce` | keyword alert: max 1 per service per N s | 10 |
 | `b2_threshold` | error-rate alert: non-2xx share in 60 s | 0.10 |
@@ -258,9 +258,10 @@ Live run databases are written inside Docker (volume `logpulse_runs`) and copied
 | `/api/status` says `"mode":"collect"` | No model in `artifacts/demo/`; see [[#6. Retraining the demo model|section 6]] |
 | F7 button errors "payment-v2 container missing" | `docker compose --profile deploy create payment-v2` |
 | Code change in `src/` not visible | `docker compose restart detector` (src is mounted). Service code (`services/`) needs `docker compose build <svc> && docker compose up -d <svc>` |
-| Timeouts / ERROR lines with no fault active | Laptop CPU starved (training or experiments running); stop them or use `--nice` |
+| Timeouts / ERROR lines with no fault active | Laptop starved: stop training or experiments (or use `--nice`) and keep free space on the drive holding Docker's disk (C: by default). `docker compose logs detector \| grep "slow tick"` shows detector stalls; one at a run's start or end is just the export |
 | `database disk image is malformed` when reading a live DB from Windows | Read only exported copies in `data/demo/runs/` (call `/api/admin/export` first) |
 | A fault seems stuck on | `curl -X POST localhost:9100/restore` |
+| Orders stays red and responses take ~8 s after F1 has ended | Traffic is too high for orders to recover (seen once at 20 requests/s, not at 10). Stop `load.py` for a few seconds, then restart it at `--rate 10` |
 | Everything weird | `docker compose restart gateway orders inventory payment detector`, then reset a new run |
 
 ## Ports and URLs cheat sheet
