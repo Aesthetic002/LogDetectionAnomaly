@@ -110,6 +110,8 @@ To look at a recorded run without replaying it, start the dashboard and pick the
 
 To measure other faults with the same scoring, pass them in order: `scripts/demo.py faults_rest --faults F2 F4 F5 F6` (60 s per fault, 30 s of normal traffic after each; `--dur` and `--gap` change those; about 7 minutes). The who-caught-it table at the end then has one row per fault.
 
+To measure false incidents (O3), run healthy traffic only: `scripts/demo.py quiet_2h --fault-free 120 --rate 20` (120 minutes, 20 requests per second, no faults). The scoreboard then prints the false-incident count per detector.
+
 Open these **while it runs**:
 - **http://localhost:8501**: Streamlit dashboard (main screen)
 - **http://localhost:9000/ui**: React page (animated topology, flow graph, lanes)

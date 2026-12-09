@@ -2,6 +2,7 @@
 
     python scripts/demo.py            # then open http://localhost:8501 (and :9000/ui)
     python scripts/demo.py faults_rest --faults F2 F4 F5 F6   # measure other faults, 60 s each, 30 s apart
+    python scripts/demo.py quiet_2h --fault-free 120 --rate 20  # no faults: false incidents per hour (O3)
 
   0:00  warm-up, normal traffic (topology all green)
   1:00  F1 Slow payment        error-visible: keyword alert AND our model fire
@@ -43,13 +44,18 @@ def main():
     ap.add_argument("--faults", nargs="+", help="fault ids in order (default: the F1, F3, F7 demo)")
     ap.add_argument("--dur", type=int, default=60, help="seconds per fault (F7 always 150)")
     ap.add_argument("--gap", type=int, default=30, help="seconds of normal traffic after each fault")
+    ap.add_argument("--fault-free", type=float, metavar="MIN", help="no faults at all: MIN minutes of normal traffic")
+    ap.add_argument("--rate", type=float, default=10, help="requests per second (the measurement protocol uses 20)")
     args = ap.parse_args()
     run = args.run
-    steps = steps_for(args.faults, args.dur, args.gap) if args.faults else STEPS
+    if args.fault_free:
+        steps = [(int(args.fault_free * 60), None, 0)]
+    else:
+        steps = steps_for(args.faults, args.dur, args.gap) if args.faults else STEPS
     httpx.post(f"{CHAOS}/restore", timeout=120)
     httpx.post(f"{DET}/api/admin/reset", json={"run": run, "mode": "detect"}, timeout=900).raise_for_status()
     total = sum(w + d for w, _, d in steps) + 10
-    load = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "load.py"), "--rate", "10", "--duration", str(total)],
+    load = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "load.py"), "--rate", str(args.rate), "--duration", str(total)],
                             stdout=subprocess.DEVNULL)
     say(f"run '{run}' started — dashboard http://localhost:8501 · React page {DET}/ui")
     for wait, fault, dur in steps:

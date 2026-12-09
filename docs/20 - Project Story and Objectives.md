@@ -106,7 +106,7 @@ Playback of the same run: F1 4.2 s, F3 3.3 s, 12 requests flagged during the dep
 
 - Incident grouping turns ~1,500 flagged requests into **3 incidents**; 8 one-off odd requests (rare restocks) are held back as suspects, not paged.
 - LogPulse raised **1 false incident** in 4.2 fault-free minutes: while the deploy swapped the payment container, 12 requests really failed with `Payment service unreachable`. The keyword alert fired on it too. It counts against us because no fault was injected.
-- 7-minute runs are too short for a per-hour false-incident rate (one incident = 14/h). O3 needs the full protocol's 120 fault-free minutes; see [[17 - How to Run#7. Full live measurement protocol]].
+- 7-minute runs are too short for a per-hour false-incident rate (one incident = 14/h), so O3 was measured separately (below).
 
 **The other four faults** (run `faults_rest`, 7 min: F2, F4, F5, F6, 60 s each; `scripts/demo.py faults_rest --faults F2 F4 F5 F6`). Together with the gold run, every fault type F1–F6 has been tested once:
 
@@ -129,11 +129,22 @@ What this says, stated plainly:
 - One extra LogPulse incident in `faults_rest`: 3 inventory requests timed out 35 s into F2 (payment down). It falls inside a fault window, so it is not scored as false; its card says "likely a side effect".
 - One run per fault (reduced protocol); the full protocol repeats each fault 10 times.
 
+**Two hours of healthy traffic** (run `quiet_2h`; `scripts/demo.py quiet_2h --fault-free 120 --rate 20`; 120.2 minutes, 139,644 requests, no faults, no deploy):
+
+| | Keyword | Error rate | Health check | Vanilla DeepLog | **LogPulse** |
+|---|---|---|---|---|---|
+| False incidents in 2 h | 1 | 0 | 0 | 1 | **0** |
+| Per hour | 0.5 | 0 | 0 | 0.5 | **0** |
+
+- LogPulse flagged 25 single odd requests (0.02% of traffic) and held all of them back as suspects; none reached three agreeing traces, so nothing was paged.
+- Without the grouping step those 25 requests would have been 25 pages, about 12 per hour (the old trace-level count in `quiet_2h__summary.md`). Grouping is what makes O3 achievable.
+- This window has no deploy. The deploy is covered by the gold run, where LogPulse flagged 16 of 2,530 requests and raised the one false incident described above.
+
 | Objective | Status (reduced protocol) |
 |---|---|
 | O1 detect, incl. silent | **met**: 6 of 6 fault types caught (one run each); conventional alerts miss F3 |
 | O2 ≤ 5 s | **met**: median 3.9 s over F1–F6 (range 2.3–4.7 s) |
-| O3 ≤ 1 false incident / h | not measurable yet: 1 false incident in a 4-minute fault-free window |
+| O3 ≤ 1 false incident / h | **met**: 0 false incidents in 2 hours of healthy traffic (keyword and vanilla DeepLog: 1 each); the deploy in the gold run caused 1 |
 | O4 explained | met: every incident has a card with the broken step, impact and evidence |
 | O5 BGL above classical | met: 0.73 vs 0.36 |
 | O6 honest evaluation | **met**: chronological splits throughout; E3 shows a random split inflates BGL F1 by 0.33–0.76 per model, and barely changes HDFS |
