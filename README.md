@@ -1,10 +1,27 @@
 # LogPulse — log anomaly detection for microservices
 
-A pipeline that reads raw logs from running microservices, turns each line into an event template
-(Drain3), groups events per request (trace ID — the microservice equivalent of HDFS's block ID), and
-flags request flows that look abnormal, using classical ML baselines and a DeepLog-style LSTM. It is
-evaluated honestly on HDFS and BGL (chronological split), then run live on a four-service demo app with
-injected faults, side by side with keyword, error-rate and health-check alerting.
+**LogPulse catches the failures that never print "ERROR", tells you which step broke, and stays quiet
+when developers change their log messages.**
+
+Example: after a bad change, the orders service skips the stock reservation. Customers still get `200 OK`
+and every line is an ordinary INFO line, so keyword alerts, error-rate thresholds and health checks all
+stay silent. LogPulse learned that `Created order` is always followed by `Calling inventory`, so it flags
+the request within seconds and explains: *"Checkout requests skipped the inventory step."*
+
+How: raw logs from running microservices → event templates (Drain3) → one event sequence per request
+(trace ID, the microservice equivalent of HDFS's block ID) → a DeepLog-style LSTM that scores every step →
+anomalous requests grouped into **incidents** with a plain-English explanation. Evaluated honestly on HDFS
+and BGL (chronological split) and live on a four-service demo app with injected faults, side by side with
+keyword, error-rate and health-check alerting.
+
+| Research question | Headline so far (reduced protocol) |
+|---|---|
+| RQ1 Silent failures: does a model of normal request flow catch what conventional alerts miss? | Skipped-step fault (F3) caught in seconds; keyword and error-rate alerts stay silent |
+| RQ2 Changing logs: does it stay accurate when messages change? | BGL chronological F1 **0.19 → 0.73** (vanilla DeepLog → ours), about 2× the best classical model (0.36) |
+| RQ3 Honest evaluation: when do classical models win? | On HDFS, Random Forest reaches 0.998; we report it, not hide it |
+| RQ4 On-call usability: fast, quiet, explained? | Median time to detect, false incidents per hour and lines to read, measured per run |
+
+Objectives with targets and the full story: [docs/20 — Project Story and Objectives](docs/20%20-%20Project%20Story%20and%20Objectives.md).
 
 On top of vanilla DeepLog it adds three improvements, each measured against the conventional approach:
 a **semantic template matcher** for reworded logs after a deploy, an **adaptive top-p** decision rule, and
@@ -27,6 +44,13 @@ pip install -r requirements.txt && pip install -e .
 python scripts/download_data.py                          # HDFS_v1, BGL, Loghub-2k (~2.5 GB) -> data/raw
 ```
 
+### See it in 7 minutes, no Docker
+
+```bash
+python scripts/playback.py          # replays the gold run through the real detector; open http://localhost:8501
+python scripts/story.py fixcheck2   # who caught what, incident cards -> reports/incidents/
+```
+
 ### Offline benchmarks (Tables 1–3, D1–D2, figures)
 
 ```bash
@@ -47,7 +71,7 @@ docker compose --profile deploy create payment-v2
 
 | URL | What |
 |---|---|
-| http://localhost:8501 | Streamlit dashboard (live, investigate, flow graph, templates, incidents, benchmarks) |
+| http://localhost:8501 | Streamlit dashboard (overview: incidents + who caught it, live, investigate, flow graph, templates, reports, benchmarks) |
 | http://localhost:9000/ui | React Flow page — animated topology, flow graph with trace overlay, lanes |
 | http://localhost:9000/docs | Detector API (ingest + dashboard API) |
 | http://localhost:9100/docs | Fault injector API |

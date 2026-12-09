@@ -1,8 +1,8 @@
 ---
 tags: [aiml, el-project, log-anomaly-detection, microservices, hub]
 created: 2026-10-22
-updated: 2026-10-22
-status: planning — start of build
+updated: 2026-12-09
+status: building — framing in note 20
 ---
 
 # Log Anomaly Detection for Microservices — Project Hub
@@ -23,7 +23,11 @@ Working name: **LogPulse** (rename freely). This is the 5th-sem AIML team projec
 
 ## One-line pitch
 
-A pipeline that reads raw logs from a set of running microservices, turns each line into a structured "event template" (Drain), groups events by request (trace ID), and flags request flows that look abnormal — using classical ML baselines and a DeepLog-style LSTM — evaluated on the standard HDFS and BGL benchmarks and shown live on a demo system with injected faults.
+**LogPulse catches the failures that never print "ERROR", tells you which step broke, and stays quiet when developers change their log messages.**
+
+Framing, research questions, objectives with targets and the findings so far: **[[20 - Project Story and Objectives]]** (start there).
+
+How it works: a pipeline reads raw logs from running microservices, turns each line into an event template (Drain), groups events by request (trace ID), and flags request flows that look abnormal with a DeepLog-style LSTM, compared against classical ML and conventional monitoring, on HDFS/BGL and on a live demo system with injected faults.
 
 ## The problem
 
@@ -52,14 +56,23 @@ Full detail: [[02 - System Architecture]].
 
 ## Objectives
 
-1. Parse unstructured logs into event templates with Drain and measure parsing accuracy on Loghub's labelled samples.
-2. Build session/window-based event sequences for HDFS (block ID), BGL (time/count windows) and the demo app (trace ID).
-3. Train and compare classical ML models (Logistic Regression, Decision Tree, Naive Bayes, Random Forest, plus unsupervised PCA/Isolation Forest) on event-count features.
-4. Implement a DeepLog-style LSTM that learns normal event order and flags deviations, trained on normal data only.
-5. Evaluate honestly — precision, recall, F1 under a **chronological** split, and show how a random split inflates scores.
-6. Deploy the pipeline against a live microservice app, inject faults, and measure detection latency and false-alarm rate.
-7. Improve on vanilla DeepLog with a semantic template matcher (fewer false alarms after deployments), an adaptive top-p decision rule (better F1) and step-wise online scoring (faster detection) — each measured against the conventional approach.
-8. Make every alert visual and traceable — topology map, event views, expected-vs-observed explanation, raw evidence, and a ground-truth verdict.
+Four research questions and six objectives with measurable targets; full table in [[20 - Project Story and Objectives#Objectives and targets]].
+
+| RQ | Question |
+|---|---|
+| RQ1 | Can a model of normal request flow catch silent failures that keyword, error-rate and health-check alerts miss? |
+| RQ2 | Can the detector stay accurate when log messages change? |
+| RQ3 | How much does the evaluation method change the score, and when do classical models win? |
+| RQ4 | Is it usable on call: fast (≤ 5 s), quiet (≤ 1 false incident/h) and explained? |
+
+| # | Objective | Target |
+|---|---|---|
+| O1 | Detect injected faults, including the silent ones | ≥ 6 of 7 fault types |
+| O2 | Detect fast | median ≤ 5 s |
+| O3 | Stay quiet on healthy traffic and through a deploy | ≤ 1 false incident / h |
+| O4 | Explain every incident in plain English | service, broken step, impact, ≤ 20 evidence lines |
+| O5 | Robust to changing logs on BGL | F1 above best classical and vanilla DeepLog |
+| O6 | Evaluate honestly | chronological splits, random-split gap reported |
 
 ## What makes it more than a tutorial
 
@@ -118,6 +131,7 @@ Numbers get filled only from measured runs — see [[14 - Metrics and Baselines#
 - [[17 - How to Run]] — step-by-step commands: setup, 10-minute demo, dashboard, faults, benchmarks, training, troubleshooting
 - [[18 - What Does What]] — containers, the life of one log line, the nine detectors, every file in the repo
 - [[19 - Demo Run Output Explained]] — line-by-line meaning of the demo.py output (run demo_0918), caveats, what to say
+- [[20 - Project Story and Objectives]] — **the framing**: pitch, research questions, objectives with targets, findings, the three-minute story
 
 ## Decisions still open
 

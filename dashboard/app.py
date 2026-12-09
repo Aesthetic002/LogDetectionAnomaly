@@ -39,6 +39,18 @@ st.markdown("""<style>
 .card{border:1px solid rgba(128,128,128,.35);border-radius:8px;padding:8px 10px;margin-bottom:8px;
       font:12.5px ui-monospace,monospace}
 .lit{border-radius:6px;padding:6px;text-align:center;font-size:13px;margin:2px}
+.inc{border:1px solid rgba(128,128,128,.35);border-left:4px solid #d03b3b;border-radius:8px;padding:10px 14px;
+     margin:6px 0 2px 0;font-size:14px;line-height:1.5}
+.inc-t{font-size:17px;font-weight:600;margin:2px 0 4px 0}
+.muted{opacity:.72;font-size:13px}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;margin-right:6px;
+       background:rgba(128,128,128,.2)}
+.badge.red{background:#d03b3b;color:#fff}.badge.amber{background:#fab219;color:#222}
+.banner{border-radius:8px;padding:10px 14px;font-size:16px;font-weight:600;margin-bottom:8px}
+table.grid{border-collapse:collapse;width:100%;font-size:13.5px}
+table.grid th,table.grid td{border:1px solid rgba(128,128,128,.3);padding:6px 8px;text-align:center}
+table.grid td:first-child,table.grid th:first-child{text-align:left}
+table.grid td.hit{background:rgba(12,163,12,.16)}table.grid td.miss{background:rgba(208,59,59,.10);opacity:.8}
 </style>""", unsafe_allow_html=True)
 
 
@@ -77,8 +89,62 @@ st.sidebar.caption(f"live run: `{live_run}` · mode `{status.get('mode')}` · mo
 refresh = st.sidebar.slider("Refresh (s)", 1, 10, 2)
 templates = {t["event_id"]: t for t in (get("/api/templates", run=RUN) or [])}
 
-tab_live, tab_inv, tab_flow, tab_tpl, tab_inc, tab_bench = st.tabs(
-    ["Live", "Investigate", "Normal flow graph", "Template library", "Incidents", "Benchmarks"])
+tab_story, tab_live, tab_inv, tab_flow, tab_tpl, tab_inc, tab_bench = st.tabs(
+    ["Overview", "Live", "Investigate", "Normal flow graph", "Template library", "Incident reports", "Benchmarks"])
+
+FAULT_NAME = {"F1": "Slow payment", "F2": "Payment down", "F3": "Stock step skipped", "F4": "Retry storm",
+              "F5": "Database exhaustion", "F6": "Inventory paused", "F7": "Bad deploy (reworded logs)"}
+STORY_COLS = [("B1_keyword", "Keyword alert"), ("B2_error_rate", "Error-rate threshold"), ("B3_health", "Health check"),
+              ("deeplog_vanilla", "Vanilla DeepLog"), ("deeplog_full", "LogPulse")]
+
+
+def _hms(ts):
+    return pd.to_datetime(ts, unit="s").strftime("%H:%M:%S") if ts else "—"
+
+
+def incident_card(c):
+    v = c.get("verdict") or {}
+    ok = v.get("is_fault")
+    badge = ('<span class="badge red">OPEN</span>' if c.get("open") and not RUN else '<span class="badge">resolved</span>')
+    silent = '<span class="badge amber">SILENT FAILURE</span>' if c.get("silent") else ""
+    ttd = f" · detected <b>{v['ttd_s']:.1f} s</b> after the fault started" if ok and v.get("ttd_s") is not None else ""
+    others = " · ".join(f"{o['name']} {'✔ ' + format(o['delta_s'], '+.1f') + ' s' if o['fired'] else '✘ silent'}"
+                        for o in c.get("others", []))
+    verdict = (f"✅ {v['label']}" if ok else f"❌ {v['label']}") if v else ""
+    st.markdown(
+        f'<div class="inc"><div class="inc-h">{badge}{silent} <span class="muted">{c["id"]} · '
+        f'{_hms(c["confirmed_ts"])} – {_hms(c["last_ts"])} · {c["service"]}</span></div>'
+        f'<div class="inc-t">{c["title"]}</div>'
+        f'<div>{c["what"]}</div><div><b>Impact:</b> {c["impact"]}</div>'
+        f'<div class="muted">{c["silent_text"]}</div>'
+        f'<div class="muted"><b>Conventional alerts:</b> {others or "—"}</div>'
+        f'<div class="muted">{verdict}{ttd}</div></div>', unsafe_allow_html=True)
+    with st.expander(f"Evidence: {len(c['evidence'])} raw lines of request {c['trace_id']}"):
+        st.code("\n".join(f"{_hms(e['ts'])} {e['where']:<18} {e['level']:<5} {e['msg']}" + ("   ◀ broke here" if e["bad"] else "")
+                           for e in c["evidence"]), language=None)
+
+
+def who_caught(story):
+    faults = story.get("faults", [])
+    dets = story.get("detectors", {})
+    if not faults:
+        st.info("No faults injected in this run yet. Inject one from the Live tab, or pick a recorded run.")
+        return
+    head = "".join(f"<th>{n}</th>" for _, n in STORY_COLS)
+    rows = []
+    for f in faults:
+        tag = ' <span class="badge amber">silent</span>' if f["silent"] else ""
+        cells = []
+        for d, _ in STORY_COLS:
+            t = f["ttd"].get(d)
+            cells.append(f'<td class="{"hit" if t is not None else "miss"}">' +
+                         (f"✔ {t:.1f} s" if t is not None else "✘") + "</td>")
+        rows.append(f"<tr><td><b>{f['fault']}</b> {FAULT_NAME.get(f['fault'], f['type'])}{tag}<br>"
+                    f'<span class="muted">on {f["target"]}</span></td>{"".join(cells)}</tr>')
+    tot = "".join(f"<td><b>{dets[d]['faults_detected']}/{dets[d]['faults_total']}</b></td>" for d, _ in STORY_COLS)
+    st.markdown(f'<table class="grid"><tr><th>Fault</th>{head}</tr>{"".join(rows)}'
+                f'<tr><td><b>Caught</b></td>{tot}</tr></table>', unsafe_allow_html=True)
+    st.caption("Cell = time from fault start to a confirmed incident about the faulty service. ✘ = never fired.")
 
 
 # ------------------------------------------------------------------ panel 1 topology
@@ -106,6 +172,65 @@ def topology(svc):
     fig.update_layout(showlegend=False, height=330, margin=dict(l=10, r=10, t=10, b=10),
                       xaxis=dict(visible=False, range=[-0.4, 3.4]), yaxis=dict(visible=False, range=[-0.6, 2.1]))
     return fig
+
+
+# ------------------------------------------------------------------ overview tab
+with tab_story:
+    st.markdown("**LogPulse catches the failures that never print \"ERROR\", tells you which step broke, "
+                "and stays quiet when developers change their log messages.**")
+
+    @st.fragment(run_every=refresh)
+    def overview():
+        inc = get("/api/incident_cards", run=RUN) or {"cards": [], "open": 0, "n_suspects": 0}
+        story = get("/api/story", run=RUN) or {}
+        if RUN:
+            st.markdown(f'<div class="banner" style="background:rgba(128,128,128,.18)">Recorded run <code>{RUN}</code>: '
+                        f'{len(inc["cards"])} incident(s), {inc["n_suspects"]} suspect request(s) held back</div>',
+                        unsafe_allow_html=True)
+        elif inc["open"]:
+            st.markdown(f'<div class="banner" style="background:#d03b3b;color:#fff">■ {inc["open"]} open '
+                        f'incident{"s" if inc["open"] > 1 else ""}</div>', unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="banner" style="background:rgba(12,163,12,.18)">● All quiet: no open incidents</div>',
+                        unsafe_allow_html=True)
+        left, right = st.columns([3, 2])
+        with left:
+            st.subheader("Incidents")
+            for c in inc["cards"]:
+                incident_card(c)
+            if not inc["cards"]:
+                st.caption("No incidents yet.")
+            st.caption(f"{inc['n_suspects']} single odd request(s) held back as suspects (not paged): an incident needs "
+                       "3 requests agreeing within 30 s, or one never-seen error message.")
+        with right:
+            st.subheader("Who caught it?")
+            who_caught(story)
+            dets = story.get("detectors", {})
+            if dets and story.get("faults"):
+                van, ours = dets.get("deeplog_vanilla", {}), dets.get("deeplog_full", {})
+                if van.get("deploy_requests_total"):
+                    st.subheader("Deploy check")
+                    tot = van["deploy_requests_total"]
+                    fig = go.Figure(go.Bar(y=["Vanilla DeepLog", "LogPulse"], orientation="h",
+                                           x=[van["deploy_requests_flagged"], ours["deploy_requests_flagged"]],
+                                           marker_color=["#898781", "#2a78d6"],
+                                           text=[f"{van['deploy_requests_flagged']:,}", f"{ours['deploy_requests_flagged']:,}"],
+                                           textposition="outside"))
+                    fig.update_layout(height=150, margin=dict(l=10, r=40, t=10, b=10), xaxis=dict(range=[0, tot * 1.15]))
+                    st.plotly_chart(fig, width="stretch", key="deploy")
+                    st.caption(f"Requests flagged while a new payment version with reworded log messages was live "
+                               f"({tot:,} requests in total, none of them faulty).")
+                st.subheader("False incidents")
+                rows = [{"detector": n, "false incidents": dets[d]["false_incidents"],
+                         "per hour": None if dets[d]["false_incidents_per_h"] is None else round(dets[d]["false_incidents_per_h"], 1),
+                         "median TTD s": None if dets[d]["median_ttd_s"] is None else round(dets[d]["median_ttd_s"], 1)}
+                        for d, n in STORY_COLS if d in dets]
+                st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+                ff = next(iter(dets.values()))["fault_free_min"]
+                st.caption(f"Over {ff} fault-free minutes (deploy time counts as fault-free). Short runs make "
+                           "per-hour rates jumpy; use the counts.")
+
+    overview()
 
 
 # ------------------------------------------------------------------ live tab
@@ -343,7 +468,7 @@ with tab_tpl:
 
 # ------------------------------------------------------------------ incidents
 with tab_inc:
-    st.subheader("Incident reports")
+    st.subheader("Incident reports (one per injected fault)")
     inc = get("/api/incidents", run=RUN)
     if inc:
         s = inc["summary"]

@@ -1,7 +1,7 @@
 ---
 tags: [aiml, el-project, log-anomaly-detection, runbook, setup]
 created: 2026-10-22
-updated: 2026-10-22
+updated: 2026-12-09
 status: runbook — tested on Windows 11 + Docker Desktop
 ---
 
@@ -15,6 +15,7 @@ Step-by-step commands for everything that exists in the repo, from a fresh machi
 
 - [[#0. What you need|0. What you need]]
 - [[#1. One-time setup|1. One-time setup]]
+- [[#1b. Quickest path: playback, no Docker (about 7 minutes)|1b. Quickest path: playback, no Docker]]
 - [[#2. Fastest path — the demo (about 10 minutes)|2. Fastest path — the demo]]
 - [[#3. Using the dashboard|3. Using the dashboard]]
 - [[#4. Injecting faults by hand|4. Injecting faults by hand]]
@@ -75,6 +76,29 @@ curl -s -X POST localhost:8000/checkout -H 'content-type: application/json' -d '
 ```
 
 > **A trained model is needed for detection.** `artifacts/demo/` (Drain tree, DeepLog, matcher vocabulary, config) is not in git. If it's missing, the detector starts in **collect** mode. Train it with [[#6. Retraining the demo model|section 6]] (about 40 minutes) before running the demo.
+
+## 1b. Quickest path: playback, no Docker (about 7 minutes)
+
+Replays a recorded run (the *gold run* `fixcheck2`: slow payment, skipped stock step, deploy with reworded logs) through the real detector at its original pace. Nothing else needs to run: no Docker, no services. Use it for reviews and the expo, where a live stack is a risk.
+
+```bash
+.venv/Scripts/python scripts/playback.py              # starts the detector + dashboard, plays fixcheck2
+# open http://localhost:8501 -> Overview tab (Run = ● live)
+```
+
+What you see on the Overview tab as it plays:
+
+| Time | What happens | What to point at |
+|---|---|---|
+| 0:00–1:00 | healthy traffic | "All quiet"; a rare restock may appear as a held-back suspect, not an incident |
+| 1:00 | F1 slow payment starts | incident card "Payment is failing its callers… retry loop" within ~4 s; keyword alert also fires |
+| 2:30 | F3 stock step skipped | card "Requests skipped the inventory step", **SILENT FAILURE** badge; keyword / error-rate / health stay ✘ in *Who caught it?* |
+| 4:00 | F7 deploy, payment v2 rewords two messages | *Deploy check* bar: vanilla DeepLog flags thousands of requests, LogPulse a handful |
+| ~7:00 | done | `scripts/story.py` prints the scoreboard; cards saved to `reports/incidents/<run>__story.md` |
+
+Options: `scripts/playback.py <run>` plays any run in `data/demo/runs/`; `--speed 2` plays faster (times to detect are then not comparable); `--no-dashboard`; `--exit` stops the servers at the end. If a detector is already running on :9000 (Docker stack), playback starts a new run there instead. Health-check alerts (B3) need live services, so they never fire in playback.
+
+To look at a recorded run without replaying it, start the dashboard and pick the run in the sidebar.
 
 ## 2. Fastest path — the demo (about 10 minutes)
 

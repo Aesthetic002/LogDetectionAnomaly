@@ -52,6 +52,7 @@ def main():
     httpx.post(f"{DET}/api/admin/export", timeout=900)
     say("exported; scoring")
     subprocess.run([sys.executable, str(ROOT / "scripts" / "demo_summary.py"), run])
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "story.py"), run])
     subprocess.run([sys.executable, str(ROOT / "scripts" / "incident_report.py"), "--run", run])
 
 

@@ -2,7 +2,7 @@
 
     POST /ingest                  Fluent Bit http output (JSON array of records)
     GET  /api/status | services | stream | traces | traces/{id} | alerts | templates
-         transitions | scoreboard | runs | faults
+         transitions | scoreboard | runs | faults | incident_cards | story
     POST /api/faults/{id} | /api/faults/restore      proxied to the chaos service
     POST /api/ground_truth                            written by the injector only
     POST /api/feedback                                "mark false alarm"
@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import threading
 import time
 import traceback
@@ -31,7 +30,9 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from logpulse import store
 from logpulse.eval import live
+from logpulse.online import incidents as inc_mod
 from logpulse.online.detector import BASELINES, MODEL_DETECTORS, Pipeline
+from logpulse.online.incidents import blamed_service
 from logpulse.online.sessionizer import CALL_RE
 from logpulse.paths import ARTIFACTS, LIVE_RUNS, ROOT, RUNS
 
@@ -156,16 +157,6 @@ def status(run: str | None = None):
         out["stats"] = p.stats
     con.close()
     return out
-
-
-BLAME_RE = re.compile(r"^(Payment|Inventory|Orders) (call timed out|service unreachable|service call failed|returned status)")
-
-
-def blamed_service(service: str, template: str | None) -> str:
-    """An error about a downstream call blames that downstream; anything else stays with the
-    service that logged it (e.g. F3's out-of-order 'Calling payment' stays on orders)."""
-    m = BLAME_RE.match(template or "")
-    return m.group(1).lower() if m else service
 
 
 @app.get("/api/services")
@@ -318,6 +309,48 @@ def incidents(run: str | None = None):
            "summary": daily_summary(con)}
     con.close()
     return out
+
+
+_story_cache: dict = {}
+STORY_DETECTORS = ["B1_keyword", "B2_error_rate", "B3_health", "deeplog_vanilla", "deeplog_full"]
+
+
+def _cached(key, ttl, fn):
+    hit = _story_cache.get(key)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    out = fn()
+    _story_cache[key] = (time.time(), out)
+    return out
+
+
+@app.get("/api/incident_cards")
+def incident_cards(run: str | None = None, detector: str = PRIMARY, suspects: bool = False):
+    """Grouped incidents with plain-English cards (newest first), plus open/suspect counts."""
+    def build():
+        con, _, replay = _con(run)
+        now = _now(con, replay)
+        cards = inc_mod.cards(con, detector, ART_DIR, include_suspects=True)
+        con.close()
+        for c in cards:
+            c["open"] = now - c["last_ts"] < inc_mod.GAP
+        confirmed = [c for c in cards if c["status"] == "incident"]
+        sus = [c for c in cards if c["status"] == "suspect"]
+        return {"now": now, "cards": confirmed, "suspects": sus if suspects else [], "n_suspects": len(sus),
+                "open": sum(c["open"] for c in confirmed)}
+    return _cached(("cards", run, detector, suspects), 3 if run is None else 60, build)
+
+
+@app.get("/api/story")
+def story(run: str | None = None):
+    """Who caught it: per fault and detector, time to detect from a confirmed incident; per detector,
+    false incidents and requests flagged during deploys."""
+    def build():
+        con, _, _ = _con(run)
+        out = inc_mod.score(con, STORY_DETECTORS)
+        con.close()
+        return out
+    return _cached(("story", run), 5 if run is None else 300, build)
 
 
 @app.get("/api/runs")

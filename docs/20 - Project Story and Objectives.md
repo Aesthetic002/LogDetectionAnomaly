@@ -1,0 +1,150 @@
+---
+tags: [aiml, el-project, log-anomaly-detection, objectives, research-questions, story]
+created: 2026-12-09
+updated: 2026-12-09
+status: canonical — this note is the project's framing; the other notes are detail
+---
+
+# Project Story and Objectives
+
+Related: [[00 - Project Hub]] · [[14 - Metrics and Baselines]] · [[15 - Our Improvements]] · [[16 - Fault Catalogue Explained]]
+
+## Table of Contents
+
+- [[#The one-line pitch|The one-line pitch]]
+- [[#The problem in one example|The problem in one example]]
+- [[#Research questions|Research questions]]
+- [[#Objectives and targets|Objectives and targets]]
+- [[#What we found so far|What we found so far]]
+- [[#How the pieces map to the questions|How the pieces map to the questions]]
+- [[#The three-minute story|The three-minute story]]
+- [[#What we say openly|What we say openly]]
+
+## The one-line pitch
+
+**LogPulse catches the failures that never print "ERROR", tells you which step broke, and stays quiet when developers change their log messages.**
+
+Everything in the repo serves that sentence. The faults (F1–F7), detectors (B1–B3, DeepLog variants, RF) and experiments (E1–E13) are the evidence for it, not the goal.
+
+## The problem in one example
+
+A customer checks out on our demo shop. The orders service is supposed to reserve stock, then charge the card. After a bad code change it **skips the stock reservation**: the card is charged, the order "completes", and the customer gets `200 OK`. Every log line is an ordinary INFO line.
+
+| Conventional monitoring | Fires? | Why not |
+|---|---|---|
+| Keyword alert (`ERROR`, `timeout`, `failed`) | no | no such word appears |
+| Error-rate threshold (> 5% non-2xx) | no | every response is 200 |
+| Health check (`/health`) | no | every service is up |
+| **LogPulse** | **yes, in seconds** | the request took a road that never exists in normal traffic: `Created order` → `Calling payment`, with no `Calling inventory` in between |
+
+This is fault **F3**. Industry surveys (TrainTicket, IEEE TSE) report that many real microservice faults look like this: they span services and print no obvious error. That gap is the reason the project exists.
+
+## Research questions
+
+| | Question | Why it matters | Evidence |
+|---|---|---|---|
+| **RQ1** | Can a model of *normal request flow* catch silent failures that keyword, error-rate and health-check alerts miss? | Conventional monitoring only sees loud failures. | Live runs, faults F1–F6, "who caught it" scoreboard |
+| **RQ2** | Can the detector stay accurate when log messages change (new versions, rewordings)? | Real logs change constantly; a detector that floods after every deploy gets switched off. | BGL chronological split (E10), live deploy F7 |
+| **RQ3** | How much does the evaluation method change the score, and when do simple classical models win? | Published F1 scores are inflated by random splits; practitioners need honest numbers. | HDFS + BGL, random vs chronological (E2, E3) |
+| **RQ4** | Is it usable by an on-call engineer: fast, quiet and explained? | A practitioner survey (312 engineers, IEEE TSE 2025) asks for detection within ~5 s, precision/recall above 60% and explanations. | Time to detect, false incidents per hour, lines to read per incident |
+
+## Objectives and targets
+
+Each objective has a number we either meet or report as missed. Targets come from the practitioner survey (Ma et al., TSE 2025) where one exists.
+
+| # | Objective | Target | RQ |
+|---|---|---|---|
+| O1 | **Detect** injected faults, including both silent ones (F3 skipped step, F4 retry storm) | ≥ 6 of 7 fault types; conventional alerts expected ≤ 3 | RQ1 |
+| O2 | **Detect fast** | median time to detect ≤ 5 s | RQ4 |
+| O3 | **Stay quiet** on healthy traffic and through a deploy that rewords logs | ≤ 1 false incident per hour; vanilla DeepLog for comparison | RQ2, RQ4 |
+| O4 | **Explain** every incident in plain English | names the service, the broken step (expected vs observed), impact, and ≤ 20 raw lines of evidence | RQ4 |
+| O5 | **Robust to changing logs** on a public benchmark | BGL chronological F1 above the best classical model and above vanilla DeepLog | RQ2 |
+| O6 | **Evaluate honestly** | chronological splits, parser fitted on training data only, random-split gap reported per model | RQ3 |
+
+An **incident** is what a person is paged for: anomalous requests grouped by the service they blame and by time, confirmed once at least 3 requests agree or one request shows a never-seen error message. One stray odd request is logged as *suspect*, not paged. See [[#How the pieces map to the questions]].
+
+## What we found so far
+
+Reduced protocol (seed 0, short live runs); numbers come from `reports/results.csv` and the recorded runs in `data/demo/runs/`.
+
+**RQ2 — the main result.** On BGL with a chronological split, **48% of test windows contain a log template never seen in training**. Vanilla DeepLog treats every one of them as an anomaly and scores **F1 0.19** (precision 0.11). With the unseen-template policy and adaptive top-p the same trained model scores **F1 0.73**, about **twice the best classical model** (Decision Tree, 0.36), and it needs no anomaly labels.
+
+| BGL, chronological | F1 |
+|---|---|
+| Vanilla DeepLog (unseen = anomaly, top-g) | 0.19 |
+| Best classical, supervised (Decision Tree) | 0.36 |
+| Random Forest | 0.36 |
+| DeepLog + severity fallback (P3) + top-p | 0.72 |
+| **DeepLog + semantic matcher (P4) + top-p (ours)** | **0.73** |
+
+On BGL most of the jump comes from *not* treating new INFO-level templates as anomalies; the word-similarity matcher adds a little on top. Its job shows in the live deploy (F7), where reworded messages are mapped back to their old templates.
+
+**RQ3 — classical models are strong on HDFS.** With a chronological split, Random Forest and Decision Tree reach F1 0.998 on HDFS while DeepLog reaches 0.3–0.6 depending on seed. We say this openly; a 2025 Q1 study (Ali et al., EMSE) found the same. DeepLog's value is that it needs no labels and it catches order faults (F3) that count-based models cannot see.
+
+**RQ1 / RQ4 — live, incident level.** Gold run `fixcheck2` (7.2 min: F1 slow payment, F3 skipped stock step, F7 deploy), scored with `scripts/story.py`, and the same run replayed through the detector with `scripts/playback.py`:
+
+| Fault | Keyword | Error rate | Health check | Vanilla DeepLog | **LogPulse** |
+|---|---|---|---|---|---|
+| F1 Slow payment | ✔ 3.2 s | ✔ 13.5 s | ✘ | ✔ 10.3 s | **✔ 4.3 s** |
+| F3 Stock step skipped *(silent)* | ✘ | ✘ | ✘ | ✔ 2.6 s | **✔ 2.6 s** |
+| Caught | 1/2 | 1/2 | 0/2 | 2/2 | **2/2** |
+| Requests flagged during the deploy (2,530, none faulty) | — | — | — | 2,431 | **16** |
+
+Playback of the same run: F1 4.2 s, F3 3.3 s, 12 requests flagged during the deploy, so the result reproduces.
+
+- Incident grouping turns ~1,500 flagged requests into **3 incidents**; 8 one-off odd requests (rare restocks) are held back as suspects, not paged.
+- LogPulse raised **1 false incident** in 4.2 fault-free minutes: while the deploy swapped the payment container, 12 requests really failed with `Payment service unreachable`. The keyword alert fired on it too. It counts against us because no fault was injected.
+- 7-minute runs are too short for a per-hour false-incident rate (one incident = 14/h). O3 needs the full protocol's 120 fault-free minutes; see [[17 - How to Run#7. Full live measurement protocol]].
+- Not yet measured with incident grouping: F2, F4, F5, F6 (need the Docker stack and the test protocol).
+
+| Objective | Status (reduced protocol) |
+|---|---|
+| O1 detect, incl. silent | 2/2 injected in the gold run (F1, F3); F2, F4–F6 still to run |
+| O2 ≤ 5 s | met: 2.6–4.3 s |
+| O3 ≤ 1 false incident / h | not measurable yet: 1 false incident in a 4-minute fault-free window |
+| O4 explained | met: every incident has a card with the broken step, impact and evidence |
+| O5 BGL above classical | met: 0.73 vs 0.36 |
+| O6 honest evaluation | met for HDFS/BGL chronological splits; random-split table to refresh |
+
+## How the pieces map to the questions
+
+```mermaid
+flowchart LR
+    L[Raw logs<br/>4 services] --> P[Parse<br/>Drain3 templates]
+    P --> S[Group by trace ID]
+    S --> D[Score each step<br/>DeepLog + top-p]
+    P --> M[Semantic matcher<br/>new template → known]
+    M --> D
+    D --> I[Incident grouping<br/>service + time, ≥3 requests]
+    I --> E[Plain-English card<br/>what broke, impact, evidence]
+    I --> SB[Who-caught-it scoreboard<br/>vs keyword / error-rate / health]
+```
+
+| Piece | Code | Answers |
+|---|---|---|
+| Drain3 parser, GA metric | `src/logpulse/parsing/drain_parser.py` | O6 |
+| Trace-ID sessions | `src/logpulse/online/sessionizer.py` | RQ1 |
+| DeepLog, top-p, step-wise scoring | `src/logpulse/models/deeplog.py`, `online/detector.py` | O1, O2 |
+| Semantic template matcher | `src/logpulse/models/template_matcher.py` | O3, O5 |
+| Incident grouping and plain-English cards | `src/logpulse/online/incidents.py` | O3, O4 |
+| Who-caught-it scoreboard | `src/logpulse/eval/live.py`, dashboard *Story* tab | O1, O2 |
+| Conventional baselines B1–B3 | `online/detector.py` | RQ1 |
+| Chronological vs random splits | `src/logpulse/eval/experiments.py` | O6 |
+| Playback of recorded runs (no Docker) | `scripts/playback.py` | demo |
+
+## The three-minute story
+
+Use this order in the review, the expo and the report.
+
+1. **The problem (30 s).** Show the F3 example table above. "Three standard alarms, all silent."
+2. **The idea (30 s).** Logs → templates → one sequence per request → a model that learned which step follows which.
+3. **Live (90 s).** Playback or live run: slow payment (everyone catches it), skipped stock step (only LogPulse catches it, incident card explains it), deploy with reworded logs (vanilla DeepLog floods, LogPulse stays quiet).
+4. **The scoreboard (15 s).** Faults × detectors grid with times to detect.
+5. **The honest numbers (15 s).** BGL 0.19 → 0.73; classical models win on HDFS and we say so.
+
+## What we say openly
+
+- Reduced protocol: one training seed for most rows, short live runs. Scripts take flags for the full protocol ([[17 - How to Run]]).
+- The demo app is small (4 services, ~35 templates). TrainTicket is the generalisation target, not done.
+- Parameter-value anomalies (a normal message with an unusual number in it) are not detected; see HitAnomaly in the research background.
+- Incident grouping trades a little time to detect (waiting for 3 agreeing requests) for far fewer pages. Both numbers are reported.

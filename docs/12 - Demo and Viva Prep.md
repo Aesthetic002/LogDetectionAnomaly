@@ -1,7 +1,7 @@
 ---
 tags: [aiml, el-project, log-anomaly-detection, demo, viva]
 created: 2026-10-22
-updated: 2026-10-22
+updated: 2026-12-09
 status: prep
 ---
 
@@ -12,6 +12,7 @@ Related: [[00 - Project Hub]] · [[01 - Concepts Explained Simply]] · [[07 - Ev
 ## Table of Contents
 
 - [[#30-second pitch|30-second pitch]]
+- [[#Three-minute version (reviews, expo)|Three-minute version (reviews, expo)]]
 - [[#Demo script|Demo script]]
 - [[#Before the demo checklist|Before the demo checklist]]
 - [[#Likely viva questions with answers|Likely viva questions with answers]]
@@ -19,7 +20,19 @@ Related: [[00 - Project Hub]] · [[01 - Concepts Explained Simply]] · [[07 - Ev
 
 ## 30-second pitch
 
-"Microservices produce millions of log lines and many failures never print an error. We built a pipeline that turns raw logs into event templates with Drain, groups them per request using a trace ID — the same idea as the block ID in the HDFS benchmark — and learns what normal requests look like, using classical ML and a DeepLog-style LSTM. We evaluated it honestly with a chronological split on HDFS and BGL, showed how random splitting inflates scores, and then ran it live on our own four-service app: we break a service on purpose and the dashboard flags it within a few seconds — including a bug that produces no error line at all."
+"Many failures in microservices never print an error. In our demo shop, a bad change makes the orders service skip the stock reservation: customers still get 200 OK, every line is ordinary INFO, and keyword alerts, error-rate thresholds and health checks all stay silent. LogPulse turns each log line into an event template, groups the events of each request by its trace ID, and learns which step follows which. When requests skip a step, it raises one incident within seconds and explains it in plain English: *requests skipped the inventory step*. It also stays quiet when a deploy rewords log messages. On the public BGL benchmark that robustness lifts F1 from 0.19 to 0.73, about twice the best classical model, and we report honestly where classical models win."
+
+The full framing (research questions, objectives with targets, the three-minute story) is in [[20 - Project Story and Objectives]].
+
+## Three-minute version (reviews, expo)
+
+Run `python scripts/playback.py` beforehand (no Docker needed; see [[17 - How to Run#1b. Quickest path: playback, no Docker (about 7 minutes)]]) and keep the dashboard on the **Overview** tab.
+
+1. **Problem (30 s):** the F3 example. "Three standard alarms, all silent."
+2. **Idea (30 s):** logs → templates → one sequence per request → a model of which step follows which.
+3. **Live (90 s):** F1 card appears (keyword also catches it, say so); F3 card with the SILENT FAILURE badge, *Who caught it?* shows ✘ for every conventional alert; deploy bar: vanilla DeepLog flags thousands of requests, LogPulse a handful.
+4. **Scoreboard (15 s):** the *Who caught it?* grid.
+5. **Honest numbers (15 s):** BGL 0.19 → 0.73; Random Forest wins on HDFS and we say so.
 
 ## Demo script
 
@@ -41,7 +54,7 @@ Related: [[00 - Project Hub]] · [[01 - Concepts Explained Simply]] · [[07 - Ev
 - [ ] Fresh `docker compose down -v && up` the morning of; warm up 10 min of normal traffic.
 - [ ] Model + template map loaded from the frozen `v1.0` files.
 - [ ] Fault commands in a script with one key each — no typing live.
-- [ ] Backup screen recording of the full demo, in case Wi-Fi/Docker misbehaves.
+- [ ] Backup: `python scripts/playback.py` replays the gold run with no Docker; also keep a screen recording.
 - [ ] Results slides exported as PDF too.
 - [ ] Each teammate knows which part they narrate.
 

@@ -1,4 +1,4 @@
-# make data | parse | results | train-demo | tune | test | score | report | demo | test-unit
+# make data | parse | results | train-demo | tune | test | score | report | demo | playback | story RUN=<run> | test-unit
 PY ?= .venv/Scripts/python
 COMPOSE = docker compose -f deploy/docker-compose.yml
 
@@ -11,6 +11,12 @@ parse:
 
 results:
 	$(PY) scripts/run_all_experiments.py --config configs/experiments.yaml
+
+playback:
+	$(PY) scripts/playback.py
+
+story:
+	$(PY) scripts/story.py $(RUN)
 
 demo:
 	$(COMPOSE) up -d fluent-bit

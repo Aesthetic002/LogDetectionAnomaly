@@ -77,7 +77,8 @@ Example: orders prints `Calling payment to charge order 52811 amount 998.00` for
 | 11 | **Score at close** | `detector.py` `_close` | Vanilla DeepLog, the ablation variants and Random Forest score the whole trace |
 | 12 | **Alert** | `detector.py` `_alert` | One alert per detector per trace, with expected top-5, observed event, probability, reason, raw line reference, model and template versions |
 | 13 | **Verdict** | `eval/live.py` | Alert vs ground truth → TRUE POSITIVE / FALSE POSITIVE; time to detect; false alarms per hour |
-| 14 | **Show** | `dashboard/app.py`, `dashboard/react/index.html`, `online/ingest_api.py` `blamed_service` | Panels read `/api/*`; any alert → raw lines → model decision → verdict. Topology colours blame the service an error is about (`Payment call timed out`, written by orders, reddens payment); other alerts stay with the service that logged them |
+| 14 | **Show** | `dashboard/app.py`, `dashboard/react/index.html`, `online/incidents.py` `blamed_service` | Panels read `/api/*`; any alert → raw lines → model decision → verdict. Topology colours blame the service an error is about (`Payment call timed out`, written by orders, reddens payment); other alerts stay with the service that logged them |
+| 15 | **Group and explain** | `online/incidents.py` | Flagged requests are grouped per blamed service and time (gap 30 s) into incidents, confirmed once 3 requests agree within 30 s or one shows a never-seen error; each confirmed incident gets a plain-English card (what broke, impact, silent or not, which conventional alert also fired, evidence) on the dashboard's Overview tab |
 
 ## The nine detectors
 
@@ -120,7 +121,8 @@ The four middle DeepLog variants exist for the ablation study; the dashboard foc
 | **models/** `baselines.py` | LR, DT, NB, RF; PCA (residual SPE) and Isolation Forest detectors |
 | **models/** `deeplog.py` | The LSTM, windowing, de-duplicated weighted training, batched scoring (`StepStats` with rank / mass-before / log-p), rules top-g / top-p / surprise |
 | **models/** `template_matcher.py` | Improvement 1 + the unseen-template policies P1–P4 |
-| **online/** `ingest_api.py` | FastAPI app on :9000: `/ingest`, all `/api/*` endpoints, run reset/export, fault proxy, `/ui` |
+| **online/** `ingest_api.py` | FastAPI app on :9000: `/ingest`, all `/api/*` endpoints (incl. `/api/incident_cards`, `/api/story`), run reset/export, fault proxy, `/ui` |
+| **online/** `incidents.py` | Incident grouping, plain-English incident cards, incident-level scoreboard (who caught each fault, false incidents, requests flagged during a deploy) |
 | **online/** `detector.py` | `Pipeline`: the whole online flow from the table above + B1/B2/B3 + all model detectors |
 | **online/** `parser.py` | Online Drain3 (frozen training tree that keeps learning; flags unseen IDs) |
 | **online/** `sessionizer.py` | Reorder buffer, trace open/close, late-event re-open |
@@ -154,6 +156,8 @@ The four middle DeepLog variants exist for the ablation study; the dashboard foc
 | `dashboard/react/index.html` | React Flow page (topology, flow graph with trace overlay, lanes) served at `:9000/ui` |
 | `scripts/demo.py` | One-command demo: F1 → F3 → F7, then scoring and incident reports |
 | `scripts/demo_summary.py` | Prints the per-fault detection table and F7 alert counts for one run |
+| `scripts/story.py` | The run's story: who caught each fault and how fast, false incidents, deploy check, incident cards → `reports/incidents/<run>__story.md` |
+| `scripts/playback.py` | Replays a recorded run through the real detector at its original pace (no Docker); starts the detector and dashboard if needed |
 | `scripts/load.py` | Load generator (Poisson arrivals, seeded) |
 | `scripts/run_live_protocol.py` | Records the normal / tuning / test runs of the measurement protocol |
 | `scripts/score_live.py` | Wrapper for `eval/score_live.py` |
@@ -193,4 +197,4 @@ Using the four tracks from [[09 - Roadmap and Team Split]]:
 | A — Parsing & data | `parsing/`, `features/`, `scripts/download_data.py`, `configs/drain3.ini`, E1 |
 | B — Models & evaluation | `models/`, `eval/experiments.py`, `eval/tables.py`, `eval/figures.py`, E2–E11 |
 | C — Microservices & chaos | `services/`, `deploy/`, `chaos/`, `scripts/load.py`, `scripts/run_live_protocol.py` |
-| D — Online pipeline & UI | `online/`, `store.py`, `eval/live.py`, `eval/score_live.py`, `eval/incidents.py`, `dashboard/` |
+| D — Online pipeline & UI | `online/`, `store.py`, `eval/live.py`, `eval/score_live.py`, `eval/incidents.py`, `online/incidents.py`, `dashboard/` |
