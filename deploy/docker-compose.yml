@@ -62,7 +62,7 @@ services:
   detector:
     build: { context: .., dockerfile: deploy/detector.Dockerfile }
     image: logpulse-detector:v1
-    ports: ["9000:9000"]                 # /ingest + /api/* + /ui (React page)
+    ports: ["${DETECTOR_PORT:-9000}:9000"]                 # /ingest + /api/* + /ui (React page)
     environment:
       - LOGPULSE_ROOT=/app
       - LOGPULSE_LIVE_RUNS=/runs
@@ -74,7 +74,7 @@ services:
   chaos:
     build: { context: .., dockerfile: deploy/chaos.Dockerfile }
     image: logpulse-chaos:v1
-    ports: ["9100:9100"]
+    ports: ["${CHAOS_PORT:-9100}:9100"]
     environment: [LOGPULSE_ROOT=/app, DETECTOR_URL=http://detector:9000, COMPOSE_PROJECT=logpulse]
     volumes: ["/var/run/docker.sock:/var/run/docker.sock", "../chaos:/app/chaos", "../data:/app/data"]
   dashboard:

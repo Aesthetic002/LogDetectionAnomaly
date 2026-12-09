@@ -25,7 +25,10 @@ import pandas as pd
 GRACE = 30.0
 LABEL_GRACE = 5.0
 DEBOUNCE = 10.0
-SILENT = {"F3", "F4"}
+# Faults whose affected requests print no error at all. F4 (retry storm) was designed as silent, but in the
+# live app ~7% of its orders end in "failed after 4 payment attempts", which keyword alerting catches
+# (run faults_rest), so it counts as partly visible.
+SILENT = {"F3"}
 
 
 def load(con) -> dict:

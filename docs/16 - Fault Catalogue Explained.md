@@ -73,7 +73,7 @@ Drain turns these lines into **35 templates (event types)**. The model learned f
 | F6 | Inventory paused | Inventory container frozen | inventory | partly | bad events + missing steps | health check ✔, model ✔ |
 | F7 | Bad deploy | New payment version rewords 2 log messages | payment | no (not a failure) | **not a fault**: tests false alarms | vanilla DeepLog ✘ (alarm flood), ours ✔ (stays quiet) |
 
-F3 and F4 are the "silent" faults: no ERROR line, or almost none. They are the reason the project exists.
+F3 and F4 were designed as the "silent" faults. In the live app only F3 is fully silent: about 7% of F4's orders end in "failed after 4 payment attempts", which the keyword alert catches (run `faults_rest`), so F4 is scored as partly visible. F3 is the reason the project exists.
 
 ## F1 — Slow payment
 

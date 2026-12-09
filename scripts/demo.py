@@ -10,6 +10,7 @@
   6:30  restore, run exported + scored, incident reports written
 """
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -18,7 +19,9 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
-DET, CHAOS = "http://localhost:9000", "http://localhost:9100"
+# Host ports can be moved if Windows has reserved 9000/9100: DETECTOR_PORT / CHAOS_PORT (same as docker compose)
+DET = f"http://localhost:{os.environ.get('DETECTOR_PORT', '9000')}"
+CHAOS = f"http://localhost:{os.environ.get('CHAOS_PORT', '9100')}"
 STEPS = [(60, None, 0), (0, "F1", 60), (30, None, 0), (0, "F3", 60), (30, None, 0), (0, "F7", 150), (30, None, 0)]
 
 
@@ -48,7 +51,7 @@ def main():
     total = sum(w + d for w, _, d in steps) + 10
     load = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "load.py"), "--rate", "10", "--duration", str(total)],
                             stdout=subprocess.DEVNULL)
-    say(f"run '{run}' started — dashboard http://localhost:8501 · React page http://localhost:9000/ui")
+    say(f"run '{run}' started — dashboard http://localhost:8501 · React page {DET}/ui")
     for wait, fault, dur in steps:
         if wait:
             say(f"normal traffic {wait}s")

@@ -293,6 +293,14 @@ def _verdict(inc: dict, gt: pd.DataFrame, fault_of: dict) -> dict:
         if f.start_ts - 5 <= ref <= end + GAP:
             return {"fault_id": None, "type": "deploy", "is_fault": False,
                     "label": "during a deploy, no fault injected: counted as a false incident"}
+    from logpulse.eval.live import GRACE as FAULT_GRACE  # same window the scoreboard uses
+    for f in gt[gt["type"] != "deploy"].itertuples():
+        end = f.end_ts if pd.notna(f.end_ts) else inc["last_ts"]
+        if f.start_ts <= ref <= end + FAULT_GRACE:
+            code = str(f.type).split("_")[0]
+            return {"fault_id": None, "is_fault": False,
+                    "label": f"raised during {code} on {f.target_service}, about another service: likely a side "
+                             f"effect; not counted as a false incident"}
     return {"fault_id": None, "is_fault": False, "label": "no injected fault: false incident"}
 
 

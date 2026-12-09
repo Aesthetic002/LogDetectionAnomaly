@@ -59,3 +59,15 @@ def test_baseline_alert_confirms_alone():
 def test_readable():
     assert readable("Calling inventory to reserve <NUM> x <*> for order <NUM>") == \
         "Calling inventory to reserve … x … for order …"
+
+
+def test_verdict_side_effect_during_other_fault():
+    import pandas as pd
+    from logpulse.online.incidents import _verdict
+    gt = pd.DataFrame([{"fault_id": "F2-1", "type": "F2_payment_down", "target_service": "payment",
+                        "start_ts": 100.0, "end_ts": 160.0}])
+    inc = {"alert_ids": [7], "alert_ts": [135.0], "confirmed_ts": 135.0, "start_ts": 110.0, "last_ts": 135.0}
+    v = _verdict(inc, gt, {})
+    assert not v["is_fault"] and "side effect" in v["label"] and "F2 on payment" in v["label"]
+    v = _verdict({**inc, "confirmed_ts": 400.0}, gt, {})
+    assert v["label"] == "no injected fault: false incident"

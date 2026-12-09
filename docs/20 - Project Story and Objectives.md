@@ -54,7 +54,7 @@ Each objective has a number we either meet or report as missed. Targets come fro
 
 | # | Objective | Target | RQ |
 |---|---|---|---|
-| O1 | **Detect** injected faults, including both silent ones (F3 skipped step, F4 retry storm) | ≥ 5 of the 6 fault types F1–F6 (F7 is a deploy, measured by O3); conventional alerts expected to miss the silent ones | RQ1 |
+| O1 | **Detect** injected faults, including the silent one (F3 skipped step; F4 retry storm turned out only partly visible) | ≥ 5 of the 6 fault types F1–F6 (F7 is a deploy, measured by O3); conventional alerts expected to miss the silent ones | RQ1 |
 | O2 | **Detect fast** | median time to detect ≤ 5 s | RQ4 |
 | O3 | **Stay quiet** on healthy traffic and through a deploy that rewords logs | ≤ 1 false incident per hour; vanilla DeepLog for comparison | RQ2, RQ4 |
 | O4 | **Explain** every incident in plain English | names the service, the broken step (expected vs observed), impact, and ≤ 20 raw lines of evidence | RQ4 |
@@ -107,12 +107,32 @@ Playback of the same run: F1 4.2 s, F3 3.3 s, 12 requests flagged during the dep
 - Incident grouping turns ~1,500 flagged requests into **3 incidents**; 8 one-off odd requests (rare restocks) are held back as suspects, not paged.
 - LogPulse raised **1 false incident** in 4.2 fault-free minutes: while the deploy swapped the payment container, 12 requests really failed with `Payment service unreachable`. The keyword alert fired on it too. It counts against us because no fault was injected.
 - 7-minute runs are too short for a per-hour false-incident rate (one incident = 14/h). O3 needs the full protocol's 120 fault-free minutes; see [[17 - How to Run#7. Full live measurement protocol]].
-- Not yet measured with incident grouping: F2, F4, F5, F6 (need the Docker stack and the test protocol).
+
+**The other four faults** (run `faults_rest`, 7 min: F2, F4, F5, F6, 60 s each; `scripts/demo.py faults_rest --faults F2 F4 F5 F6`). Together with the gold run, every fault type F1–F6 has been tested once:
+
+| Fault | Keyword | Error rate | Health check | Vanilla DeepLog | **LogPulse** |
+|---|---|---|---|---|---|
+| F1 Slow payment | ✔ 3.2 s | ✔ 13.5 s | ✘ | ✔ 10.3 s | **✔ 4.3 s** |
+| F2 Payment down | ✔ 0.5 s | ✔ 11.5 s | ✔ 33.6 s | ✔ 2.7 s | **✔ 2.3 s** |
+| F3 Stock step skipped *(silent)* | ✘ | ✘ | ✘ | ✔ 2.6 s | **✔ 2.6 s** |
+| F4 Retry storm | ✔ 1.7 s | ✔ 52.6 s | ✘ | ✔ 7.0 s | **✔ 3.4 s** |
+| F5 Database exhaustion | ✔ 2.6 s | ✔ 22.9 s | ✘ | ✔ 4.7 s | **✔ 4.7 s** |
+| F6 Inventory paused | ✔ 3.0 s | ✔ 53.9 s | ✔ 24.6 s | ✔ 4.7 s | **✔ 4.7 s** |
+| **Caught** | 5/6 | 5/6 | 2/6 | 6/6 | **6/6** |
+| Median time to detect | 2.6 s | 22.9 s | 29.1 s | 4.7 s | **3.9 s** |
+
+What this says, stated plainly:
+- **LogPulse caught all six fault types; the only one conventional alerts missed is the silent one (F3).**
+- **On loud faults the keyword alert is faster** (0.5–3.2 s against 2.3–4.7 s). LogPulse waits for three requests to agree before paging; that costs about 2 s and is what keeps one-off odd requests from waking anyone.
+- **F4 is only partly silent.** It was designed as a silent fault, but about 7% of its orders end in `Order … failed after 4 payment attempts`, which the keyword alert catches. We reclassified it (`SILENT = {"F3"}` in `eval/live.py`).
+- Vanilla DeepLog also catches all six, but it is slower on F1 and F4 and it floods during the deploy (2,431 requests against 16).
+- One extra LogPulse incident in `faults_rest`: 3 inventory requests timed out 35 s into F2 (payment down). It falls inside a fault window, so it is not scored as false; its card says "likely a side effect".
+- One run per fault (reduced protocol); the full protocol repeats each fault 10 times.
 
 | Objective | Status (reduced protocol) |
 |---|---|
-| O1 detect, incl. silent | 2 of 6 fault types tested (F1, F3), both caught; F2, F4–F6 still to run |
-| O2 ≤ 5 s | met: 2.6–4.3 s |
+| O1 detect, incl. silent | **met**: 6 of 6 fault types caught (one run each); conventional alerts miss F3 |
+| O2 ≤ 5 s | **met**: median 3.9 s over F1–F6 (range 2.3–4.7 s) |
 | O3 ≤ 1 false incident / h | not measurable yet: 1 false incident in a 4-minute fault-free window |
 | O4 explained | met: every incident has a card with the broken step, impact and evidence |
 | O5 BGL above classical | met: 0.73 vs 0.36 |

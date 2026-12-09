@@ -136,17 +136,21 @@ footer{font-size:14px;color:var(--mute)}
 
 <section class="band"><div class="wrap two">
   <div>
-    <h2>LogPulse caught both faults; keyword alerts caught one</h2>
-    <p>Recorded demo run: slow payment (F1), skipped stock step (F3), then a deploy. Seconds from fault start to a confirmed incident about the faulty service.</p>
+    <h2>LogPulse caught all six faults; conventional alerts missed the silent one</h2>
+    <p>Six fault types injected into the running shop, one run each. Seconds from fault start to a confirmed incident about the faulty service.</p>
     <div class="scroll"><table>
       <thead><tr><th>Fault</th><th>Keyword</th><th>Error rate</th><th>Health</th><th>Vanilla DeepLog</th><th>LogPulse</th></tr></thead>
       <tbody>
         <tr><td>F1 slow payment</td><td class="y">3.2 s</td><td class="y">13.5 s</td><td class="n">✘</td><td class="y">10.3 s</td><td class="y">4.3 s</td></tr>
+        <tr><td>F2 payment down</td><td class="y">0.5 s</td><td class="y">11.5 s</td><td class="y">33.6 s</td><td class="y">2.7 s</td><td class="y">2.3 s</td></tr>
         <tr><td>F3 stock step skipped (silent)</td><td class="n">✘</td><td class="n">✘</td><td class="n">✘</td><td class="y">2.6 s</td><td class="y">2.6 s</td></tr>
-        <tr class="us"><td><b>Caught</b></td><td>1 / 2</td><td>1 / 2</td><td>0 / 2</td><td>2 / 2</td><td><b>2 / 2</b></td></tr>
+        <tr><td>F4 retry storm</td><td class="y">1.7 s</td><td class="y">52.6 s</td><td class="n">✘</td><td class="y">7.0 s</td><td class="y">3.4 s</td></tr>
+        <tr><td>F5 database exhaustion</td><td class="y">2.6 s</td><td class="y">22.9 s</td><td class="n">✘</td><td class="y">4.7 s</td><td class="y">4.7 s</td></tr>
+        <tr><td>F6 inventory paused</td><td class="y">3.0 s</td><td class="y">53.9 s</td><td class="y">24.6 s</td><td class="y">4.7 s</td><td class="y">4.7 s</td></tr>
+        <tr class="us"><td><b>Caught</b></td><td>5 / 6</td><td>5 / 6</td><td>2 / 6</td><td>6 / 6</td><td><b>6 / 6</b></td></tr>
       </tbody>
     </table></div>
-    <p class="cap">Replaying the same run through the detector gave 4.2 s and 3.3 s.</p>
+    <p class="cap">On loud faults the keyword alert is faster: LogPulse waits for three requests to agree before paging, which costs about 2 s and keeps one-off odd requests from waking anyone. Median for LogPulse: 3.9 s.</p>
   </div>
   <div>
     <h2>A deploy that rewords logs: 16 flags instead of 2,431</h2>
@@ -203,8 +207,8 @@ gateway   INFO  Response sent with status 200 in 11 ms</pre>
   <div class="scroll"><table>
     <thead><tr><th>Objective</th><th>Target</th><th>Status (reduced protocol)</th></tr></thead>
     <tbody>
-      <tr><td>O1 Detect faults, including silent ones (RQ1)</td><td>5 of the 6 fault types</td><td>2 tested so far (F1, F3), both caught; F2, F4–F6 still to run</td></tr>
-      <tr><td>O2 Detect fast (RQ4)</td><td>median ≤ 5 s</td><td class="y">met: 2.6–4.3 s</td></tr>
+      <tr><td>O1 Detect faults, including silent ones (RQ1)</td><td>5 of the 6 fault types</td><td class="y">met: 6 of 6, one run each</td></tr>
+      <tr><td>O2 Detect fast (RQ4)</td><td>median ≤ 5 s</td><td class="y">met: median 3.9 s</td></tr>
       <tr><td>O3 Stay quiet (RQ2, RQ4)</td><td>≤ 1 false incident per hour</td><td>1 false incident in 4 fault-free minutes; needs a 2-hour run</td></tr>
       <tr><td>O4 Explain every incident (RQ4)</td><td>step, impact, ≤ 20 evidence lines</td><td class="y">met</td></tr>
       <tr><td>O5 Robust to changing logs (RQ2)</td><td>BGL F1 above classical</td><td class="y">met: 0.73 vs 0.36</td></tr>
