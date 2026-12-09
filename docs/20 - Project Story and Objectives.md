@@ -54,7 +54,7 @@ Each objective has a number we either meet or report as missed. Targets come fro
 
 | # | Objective | Target | RQ |
 |---|---|---|---|
-| O1 | **Detect** injected faults, including both silent ones (F3 skipped step, F4 retry storm) | ≥ 6 of 7 fault types; conventional alerts expected ≤ 3 | RQ1 |
+| O1 | **Detect** injected faults, including both silent ones (F3 skipped step, F4 retry storm) | ≥ 5 of the 6 fault types F1–F6 (F7 is a deploy, measured by O3); conventional alerts expected to miss the silent ones | RQ1 |
 | O2 | **Detect fast** | median time to detect ≤ 5 s | RQ4 |
 | O3 | **Stay quiet** on healthy traffic and through a deploy that rewords logs | ≤ 1 false incident per hour; vanilla DeepLog for comparison | RQ2, RQ4 |
 | O4 | **Explain** every incident in plain English | names the service, the broken step (expected vs observed), impact, and ≤ 20 raw lines of evidence | RQ4 |
@@ -99,12 +99,12 @@ Playback of the same run: F1 4.2 s, F3 3.3 s, 12 requests flagged during the dep
 
 | Objective | Status (reduced protocol) |
 |---|---|
-| O1 detect, incl. silent | 2/2 injected in the gold run (F1, F3); F2, F4–F6 still to run |
+| O1 detect, incl. silent | 2 of 6 fault types tested (F1, F3), both caught; F2, F4–F6 still to run |
 | O2 ≤ 5 s | met: 2.6–4.3 s |
 | O3 ≤ 1 false incident / h | not measurable yet: 1 false incident in a 4-minute fault-free window |
 | O4 explained | met: every incident has a card with the broken step, impact and evidence |
 | O5 BGL above classical | met: 0.73 vs 0.36 |
-| O6 honest evaluation | met for HDFS/BGL chronological splits; random-split table to refresh |
+| O6 honest evaluation | chronological splits used for HDFS/BGL; the random-split comparison (E3) is not in results.csv yet |
 
 ## How the pieces map to the questions
 
@@ -138,7 +138,7 @@ Use this order in the review, the expo and the report.
 
 1. **The problem (30 s).** Show the F3 example table above. "Three standard alarms, all silent."
 2. **The idea (30 s).** Logs → templates → one sequence per request → a model that learned which step follows which.
-3. **Live (90 s).** Playback or live run: slow payment (everyone catches it), skipped stock step (only LogPulse catches it, incident card explains it), deploy with reworded logs (vanilla DeepLog floods, LogPulse stays quiet).
+3. **Live (90 s).** Playback or live run: slow payment (keyword and error-rate alerts catch it too), skipped stock step (no conventional alert fires; the learned models do, and LogPulse's incident card explains it), deploy with reworded logs (vanilla DeepLog floods, LogPulse stays quiet).
 4. **The scoreboard (15 s).** Faults × detectors grid with times to detect.
 5. **The honest numbers (15 s).** BGL 0.19 → 0.73; classical models win on HDFS and we say so.
 

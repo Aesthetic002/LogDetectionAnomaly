@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogPulse project page</title>
+<meta name="claude:search" content="One-page project site for LogPulse, a log anomaly detection system for microservices. It explains how silent failures that print no error are caught from request log sequences, with a route diagram, a who-caught-it scoreboard, benchmark bar charts and an example incident card. Similar to a research project poster or landing page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a research project shown at an expo, newspaper-graphics calm
+   IDEA a request's route through the shop's services, like a transit line map
+   PICTURE two routes of one checkout: normal, and the F3 route that skips inventory; alarms beneath
+   COLOUR sky field #4fb3e8, white, ink #10223a, orange #ff7a1a for what LogPulse catches; night #0b1726
+   TYPE Outfit 600 display + Inter text
+   LAYOUT sky band: title and three figures across the top, route picture full width beneath; then white bands */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1f8);--sky:light-dark(#4fb3e8,#123a57);--skyink:light-dark(#0c2338,#e8f1f8);--panel:light-dark(#ffffff,#0f2236);--soft:light-dark(#eef6fb,#132a40);--line:light-dark(#c9dbe7,#2a4660);--mute:light-dark(#4c6075,#9fb4c6);--acc:#ff7a1a;--ok:light-dark(#137a3c,#5fd28d);--no:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.2vw,34px);margin-bottom:10px}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sky);color:var(--skyink)}
+.brand{font:600 18px Outfit,sans-serif;display:flex;gap:10px;align-items:center;margin-bottom:18px}
+.brand i{width:22px;height:22px;border-radius:50%;background:var(--acc);display:inline-block;box-shadow:0 0 0 5px color-mix(in srgb,var(--acc) 30%,transparent)}
+.head{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:end}
+.lede{font-size:17px;margin-top:12px}
+.figs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.fg{background:color-mix(in srgb,var(--panel) 88%,transparent);color:var(--ink);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:10.5rem minmax(0,1fr);gap:14px;align-items:center}
+.fg b{display:block;font:600 clamp(22px,2.3vw,28px)/1.05 Outfit,sans-serif;white-space:nowrap}
+.fg span{font-size:14px;color:var(--mute);display:block}
+.pic{background:var(--panel);color:var(--ink);border-radius:16px;margin-top:24px;padding:14px 16px 10px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.alarms{display:flex;flex-wrap:wrap;gap:8px;padding:4px 2px 6px;font-size:14px}
+.al{border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.al.no{color:var(--no)}.al.yes{background:var(--acc);border-color:var(--acc);color:#1b0d02;font-weight:600}
+.cap{font-size:13.5px;color:var(--mute);margin:4px 2px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.soft{background:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;font-size:13.5px;color:var(--mute)}
+td.y{color:var(--ok);font-weight:600;white-space:nowrap}td.n{color:var(--no);white-space:nowrap}
+tr.us td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.scroll{overflow-x:auto}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:16px}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.st h3{font-size:17px}.st p{font-size:14.5px;margin:0}
+.st code{display:block;margin-top:8px;font-size:12.5px;background:var(--soft);border-radius:6px;padding:6px 8px;overflow-wrap:anywhere}
+.bars{display:grid;gap:7px;margin-top:10px}
+.br{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14.5px}
+.br .t{height:20px;background:var(--soft);border-radius:4px;overflow:hidden}
+.br .t i{display:block;height:100%;background:color-mix(in srgb,var(--ink) 35%,transparent)}
+.br.us .t i{background:var(--acc)}.br.us{font-weight:600}
+.br .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:12px;padding:16px 18px}
+.card h3{font-size:21px}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--acc);color:#1b0d02;margin-right:6px}
+.tag.g{background:var(--soft);color:var(--ink)}
+pre{overflow-x:auto;background:var(--soft);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.5;margin:10px 0 0}
+pre .bad{color:var(--acc);font-weight:600}
+.run{position:relative}
+.copy{position:absolute;top:8px;right:8px;font:600 13px Inter,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:36px}
+.copy:focus-visible{outline:2px solid var(--acc)}
+ul{margin:0;padding-left:20px}li{margin-bottom:6px;max-width:68ch}
+.refs{font-size:14px;color:var(--mute)}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.head{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fg{grid-template-columns:minmax(0,1fr);gap:2px}.steps{grid-template-columns:minmax(0,1fr)}.br{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3em;font-size:13.5px}table{font-size:13px}th,td{padding:6px 4px}.fig{min-height:340px}}
+@media(prefers-reduced-motion:reduce){.tok{display:none}}
+</style>
+</head>
+<body>
+
+<section class="band top"><div class="wrap">
+  <div class="brand"><i></i>LogPulse</div>
+  <div class="head">
+    <div>
+      <h1>Catching the failures that never print “ERROR”</h1>
+      <p class="lede">LogPulse reads the logs of running microservices, follows each request from service to service, and learns which step normally follows which. When requests start skipping a step, it raises one incident within seconds and says, in plain English, which step broke.</p>
+    </div>
+    <div class="figs">
+      <div class="fg"><b>2.6 s</b><span>to catch a skipped step that keyword, error-rate and health-check alerts all missed</span></div>
+      <div class="fg"><b>16 vs 2,431</b><span>requests flagged during a deploy that only reworded log messages (vanilla DeepLog)</span></div>
+      <div class="fg"><b>0.19 → 0.73</b><span>F1 on the BGL benchmark when log messages change over time</span></div>
+    </div>
+  </div>
+  <div class="pic">
+    <div class="fig" id="route" role="img" aria-label="Two routes of one checkout. Normal: gateway, orders, inventory, payment, done. After the bug: orders jumps straight to payment and inventory is never called."></div>
+    <div class="alarms">
+      <span class="al no">Keyword alert ✘ silent</span>
+      <span class="al no">Error-rate threshold ✘ silent</span>
+      <span class="al no">Health check ✘ silent</span>
+      <span class="al yes">LogPulse ✔ “Requests skipped the inventory step” after 2.6 s</span>
+    </div>
+    <p class="cap">Fault F3 in our demo shop: orders forgets to reserve stock but still charges the card. Customers get 200 OK and every log line is ordinary INFO.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Conventional monitoring only hears loud failures</h2>
+    <p>Most teams alert on three things: a keyword such as ERROR or timeout, a rising share of failed responses, and a service that stops answering its health check. All three catch a crash. None of them catches a request that quietly takes the wrong road.</p>
+    <p>Real microservice faults often look like that: they cross services and print nothing alarming. Instead of writing a rule for every such failure, LogPulse learns what normal requests look like and flags anything that departs from it.</p>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>When orders skips the stock step</th><th>Fires?</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Keyword alert</td><td class="n">no</td><td>no error word is printed</td></tr>
+      <tr><td>Error-rate threshold</td><td class="n">no</td><td>98% of responses are still 200 OK</td></tr>
+      <tr><td>Health check</td><td class="n">no</td><td>every service is up</td></tr>
+      <tr class="us"><td><b>LogPulse</b></td><td class="y">yes, 2.6 s</td><td><code>Created order</code> was followed by <code>Calling payment</code>, a road never seen in normal traffic</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band soft"><div class="wrap">
+  <h2>From raw lines to one explained incident</h2>
+  <p>Each stage is a known research idea; the project joins them and adds three changes of its own (a semantic template matcher, an adaptive top-p rule and step-wise scoring).</p>
+  <div class="steps">
+    <div class="st"><h3>1 · Parse</h3><p>Drain3 turns each line into a template, an event type.</p><code>Charging card for order 5521 amount 49.00 → Charging card for order &lt;NUM&gt; amount &lt;NUM&gt;</code></div>
+    <div class="st"><h3>2 · Group</h3><p>A trace ID passed between services ties one request's lines together.</p><code>trace 0a8ee3fe93b8 → 12 lines from gateway, orders and payment</code></div>
+    <div class="st"><h3>3 · Score</h3><p>A small LSTM, trained on normal traffic only, predicts each next event; one outside the likely set (top-p) is anomalous.</p><code>expected “Calling inventory” 100% · saw “Calling payment”</code></div>
+    <div class="st"><h3>4 · Group into incidents</h3><p>Flagged requests are grouped by the service they blame; three agreeing within 30 s make an incident. One odd request is held back.</p><code>953 flagged requests → 1 incident</code></div>
+    <div class="st"><h3>5 · Explain</h3><p>A card says what broke, how many requests, whether anything printed an error, and shows the raw lines.</p><code>“Requests skipped the inventory step”</code></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>LogPulse caught both faults; keyword alerts caught one</h2>
+    <p>Recorded demo run: slow payment (F1), skipped stock step (F3), then a deploy. Seconds from fault start to a confirmed incident about the faulty service.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Fault</th><th>Keyword</th><th>Error rate</th><th>Health</th><th>Vanilla DeepLog</th><th>LogPulse</th></tr></thead>
+      <tbody>
+        <tr><td>F1 slow payment</td><td class="y">3.2 s</td><td class="y">13.5 s</td><td class="n">✘</td><td class="y">10.3 s</td><td class="y">4.3 s</td></tr>
+        <tr><td>F3 stock step skipped (silent)</td><td class="n">✘</td><td class="n">✘</td><td class="n">✘</td><td class="y">2.6 s</td><td class="y">2.6 s</td></tr>
+        <tr class="us"><td><b>Caught</b></td><td>1 / 2</td><td>1 / 2</td><td>0 / 2</td><td>2 / 2</td><td><b>2 / 2</b></td></tr>
+      </tbody>
+    </table></div>
+    <p class="cap">Replaying the same run through the detector gave 4.2 s and 3.3 s.</p>
+  </div>
+  <div>
+    <h2>A deploy that rewords logs: 16 flags instead of 2,431</h2>
+    <p>A new payment version rewords two messages and breaks nothing. Vanilla DeepLog treats every new message as an anomaly; LogPulse maps it to the old one.</p>
+    <div class="bars" id="deploy"></div>
+    <p class="cap">Requests flagged while the new version was live, out of 2,530. LogPulse's 16 include 12 that really failed while the payment container was being swapped.</p>
+  </div>
+</div></section>
+
+<section class="band soft"><div class="wrap two">
+  <div>
+    <h2>When log messages change, LogPulse doubles the best classical model</h2>
+    <p>BGL supercomputer logs, trained on older logs and tested on newer ones. 48% of test windows contain a message never seen in training, which sinks vanilla DeepLog.</p>
+    <div class="bars" id="bgl"></div>
+  </div>
+  <div>
+    <h2>On HDFS, simple supervised models win, and we say so</h2>
+    <p>HDFS, chronological split. With labels and stable messages, Random Forest is near perfect. DeepLog's value is that it needs no labels and sees order faults that counts cannot.</p>
+    <div class="bars" id="hdfs"></div>
+    <p class="cap">DeepLog: three training seeds, 0.32 to 0.61; the bar shows the best.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>What the on-call engineer reads</h2>
+    <p>An incident card generated by the detector during the demo run, with the raw lines of one affected request. Every line is INFO and the customer got 200 OK.</p>
+    <p>Each card names the service, the step that broke with the model's expectation, the impact, whether anything printed an error, which conventional alerts also fired, and the evidence, checked against the injected fault.</p>
+  </div>
+  <div class="card">
+    <span class="tag">Silent failure</span><span class="tag g">orders</span>
+    <h3>Requests skipped the inventory step</h3>
+    <p>After “Created order 55473 for user 206”, orders normally goes on to “Calling inventory to reserve … x … for order …” (100% of the time in training). These requests went straight to “Calling payment to charge order 55473 amount 1497.00”, and inventory was never called.</p>
+    <p><b>Impact:</b> 953 requests affected; 98% of them still returned success to the customer. No ERROR line or error keyword was printed.</p>
+    <p><b>Conventional alerts:</b> keyword, error rate and health check all silent. <b>Verdict:</b> matches injected fault F3, detected 2.6 s after it started.</p>
+<pre>gateway   INFO  Checkout request received for user 206 item book qty 3
+gateway   INFO  Auth ok for user 206
+gateway   INFO  Forwarding order to orders service
+orders    INFO  Received order request from user 206 for item book
+orders    INFO  Created order 55473 for user 206
+<span class="bad">orders    INFO  Calling payment to charge order 55473 amount 1497.00   ◀ broke here</span>
+payment   INFO  Charging card for order 55473 amount 1497.00
+payment   INFO  Payment confirmed for order 55473
+payment   INFO  Ledger entry written for order 55473
+orders    INFO  Payment accepted for order 55473
+orders    INFO  Order 55473 completed
+gateway   INFO  Response sent with status 200 in 11 ms</pre>
+  </div>
+</div></section>
+
+<section class="band soft"><div class="wrap">
+  <h2>Four questions, six measurable objectives</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Objective</th><th>Target</th><th>Status (reduced protocol)</th></tr></thead>
+    <tbody>
+      <tr><td>O1 Detect faults, including silent ones (RQ1)</td><td>5 of the 6 fault types</td><td>2 tested so far (F1, F3), both caught; F2, F4–F6 still to run</td></tr>
+      <tr><td>O2 Detect fast (RQ4)</td><td>median ≤ 5 s</td><td class="y">met: 2.6–4.3 s</td></tr>
+      <tr><td>O3 Stay quiet (RQ2, RQ4)</td><td>≤ 1 false incident per hour</td><td>1 false incident in 4 fault-free minutes; needs a 2-hour run</td></tr>
+      <tr><td>O4 Explain every incident (RQ4)</td><td>step, impact, ≤ 20 evidence lines</td><td class="y">met</td></tr>
+      <tr><td>O5 Robust to changing logs (RQ2)</td><td>BGL F1 above classical</td><td class="y">met: 0.73 vs 0.36</td></tr>
+      <tr><td>O6 Evaluate honestly (RQ3)</td><td>chronological splits, random-split gap</td><td>chronological splits used; random-split comparison still to run</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Limits we state openly</h2>
+    <ul>
+      <li>Reduced protocol: one training seed for most rows and short live runs.</li>
+      <li>A small demo app: 4 services and about 35 event types. A 40-service benchmark (TrainTicket) is the next target.</li>
+      <li>An unusual number inside a normal message, such as a very high latency, is not detected.</li>
+      <li>Grouping into incidents waits for three agreeing requests: a little slower, far fewer pages.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Run it in seven minutes</h2>
+    <p>Replays the recorded demo run through the real detector, narrated, with no Docker. Open the dashboard on port 8501.</p>
+    <div class="run"><button class="copy" id="cp" type="button">Copy</button>
+<pre id="cmd">python scripts/playback.py
+python scripts/story.py fixcheck2</pre></div>
+  </div>
+</div></section>
+
+<section class="band soft"><div class="wrap">
+  <h3>Built on</h3>
+  <p class="refs">Du et al., DeepLog (ACM CCS 2017) · He et al., Drain (ICWS 2017) · Le and Zhang, Log-based anomaly detection with deep learning: how far are we? (ICSE 2022) · Zhu et al., Loghub (ISSRE 2023) · Holtzman et al., nucleus sampling (ICLR 2020) · Ma et al., Practitioners' expectations on log anomaly detection (IEEE TSE 2025) · Ali et al., ML techniques for log-based anomaly detection (EMSE 2025).</p>
+  <footer>LogPulse · 5th-semester AIML project · numbers from the project's results table and recorded demo runs.</footer>
+</div></section>
+
+<script>
+{
+  const rows = (id, data, max) => {
+    const el = document.getElementById(id);
+    el.innerHTML = data.map(([n, v, us]) => `<div class="br${us ? " us" : ""}"><span>${n}</span><span class="t"><i style="width:${(100 * v / max).toFixed(1)}%"></i></span><span class="v">${v.toLocaleString("en-US")}</span></div>`).join("");
+  };
+  rows("deploy", [["Vanilla DeepLog", 2431], ["LogPulse", 16, 1]], 2530);
+  rows("bgl", [["Vanilla DeepLog", 0.19], ["PCA", 0.22], ["Naive Bayes", 0.23], ["Logistic regression", 0.24], ["Random Forest", 0.36], ["Decision tree", 0.36], ["LogPulse", 0.73, 1]], 1);
+  rows("hdfs", [["Random Forest", 0.998], ["Decision tree", 0.998], ["Logistic regression", 0.995], ["PCA", 0.82], ["Naive Bayes", 0.72], ["DeepLog (best seed)", 0.61, 1]], 1);
+
+  const s = document.getElementById("route");
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight, narrow = W < 520;
+    const names = narrow ? ["Gateway", "Orders", "Stock", "Payment", "Done"] : ["Gateway", "Orders", "Inventory", "Payment", "200 OK"];
+    const L = narrow ? 34 : 70, R = narrow ? 30 : 60;
+    const x = i => L + i * (W - L - R) / 4;
+    const y1 = H * 0.3, y2 = H * 0.7, r = narrow ? 13 : 17;
+    const node = (i, y, cls) => {
+      const ghost = cls === "ghost";
+      const fill = ghost ? "var(--panel)" : "var(--sky)";
+      return `<circle cx="${x(i)}" cy="${y}" r="${r}" fill="${fill}" stroke="${ghost ? "var(--no)" : "var(--ink)"}" stroke-width="2" ${ghost ? 'stroke-dasharray="4 4"' : ""}/>` +
+        `<text x="${x(i)}" y="${y + r + 18}" text-anchor="middle" font-size="14" fill="${ghost ? "var(--no)" : "var(--ink)"}">${names[i]}</text>`;
+    };
+    const lane = (y, t) => `<text x="${L - r}" y="${y - r - 14}" font-size="14" font-weight="600" fill="var(--ink)">${t}</text>`;
+    const dip = y2 + (narrow ? 48 : 60);
+    const bug = `M${x(0)},${y2} L${x(1)},${y2} C${x(1) + 30},${dip} ${x(3) - 30},${dip} ${x(3)},${y2} L${x(4)},${y2}`;
+    const norm = `M${x(0)},${y1} L${x(4)},${y1}`;
+    s.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <style>text{font-family:Inter,sans-serif;paint-order:stroke;stroke:var(--panel);stroke-width:4px}</style>
+      ${lane(y1, "Normal checkout")}${lane(y2, narrow ? "After the bug (F3)" : "After the bug (F3): same lines, wrong road")}
+      <path d="${norm}" stroke="var(--ink)" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/>
+      <path d="${bug}" stroke="var(--acc)" stroke-width="5" fill="none" stroke-linecap="round"/>
+      ${[0, 1, 2, 3, 4].map(i => node(i, y1)).join("")}
+      ${[0, 1, 3, 4].map(i => node(i, y2)).join("")}${node(2, y2, "ghost")}
+      <text x="${x(2)}" y="${y2 - r - 10}" text-anchor="middle" font-size="14" fill="var(--no)">never called</text>
+      <text x="${(x(1) + x(3)) / 2}" y="${dip + 4}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--acc)">${narrow ? "skipped" : "Created order → Calling payment"}</text>
+      <circle class="tok" r="7" fill="var(--acc)"><animateMotion dur="5s" repeatCount="indefinite" path="${bug}"/></circle>
+    </svg>`;
+  };
+  const ro = new ResizeObserver(draw);
+  ro.observe(s);
+
+  document.getElementById("cp").addEventListener("click", async e => {
+    try { await navigator.clipboard.writeText(document.getElementById("cmd").textContent); e.target.textContent = "Copied"; }
+    catch { e.target.textContent = "Select and copy"; }
+  });
+}
+</script>
+</body>
+</html>

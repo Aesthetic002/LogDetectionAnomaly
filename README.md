@@ -22,6 +22,7 @@ keyword, error-rate and health-check alerting.
 | RQ4 On-call usability: fast, quiet, explained? | Median time to detect, false incidents per hour and lines to read, measured per run |
 
 Objectives with targets and the full story: [docs/20 — Project Story and Objectives](docs/20%20-%20Project%20Story%20and%20Objectives.md).
+One-page project site for reviews and the expo: [site/index.html](site/index.html) (self-contained; open it in a browser).
 
 On top of vanilla DeepLog it adds three improvements, each measured against the conventional approach:
 a **semantic template matcher** for reworded logs after a deploy, an **adaptive top-p** decision rule, and
@@ -47,7 +48,7 @@ python scripts/download_data.py                          # HDFS_v1, BGL, Loghub-
 ### See it in 7 minutes, no Docker
 
 ```bash
-python scripts/playback.py          # replays the gold run through the real detector; open http://localhost:8501
+python scripts/playback.py          # story mode: replays the gold run, narrated; open http://localhost:8501
 python scripts/story.py fixcheck2   # who caught what, incident cards -> reports/incidents/
 ```
 

@@ -81,9 +81,11 @@ curl -s -X POST localhost:8000/checkout -H 'content-type: application/json' -d '
 
 Replays a recorded run (the *gold run* `fixcheck2`: slow payment, skipped stock step, deploy with reworded logs) through the real detector at its original pace. Nothing else needs to run: no Docker, no services. Use it for reviews and the expo, where a live stack is a risk.
 
+This is **story mode**: the Overview tab shows a narration panel with the current chapter (normal traffic, each fault, the deploy, the scoreboard), what is happening and what to watch for, plus a chapter timeline and progress bar. Start it from the terminal (below) or from the dashboard sidebar: *Story mode → Recorded run to play → ▶ Play story*. Either way the detector plays the run as a new live run named `story_<run>_<time>`, saved to `data/demo/runs/` when it ends.
+
 ```bash
 .venv/Scripts/python scripts/playback.py              # starts the detector + dashboard, plays fixcheck2
-# open http://localhost:8501 -> Overview tab (Run = ● live)
+# open http://localhost:8501 -> Overview tab (Run = ● live); the terminal prints each chapter too
 ```
 
 What you see on the Overview tab as it plays:

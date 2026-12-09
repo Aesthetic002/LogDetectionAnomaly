@@ -7,6 +7,7 @@
     POST /api/ground_truth                            written by the injector only
     POST /api/feedback                                "mark false alarm"
     POST /api/admin/reset                             start a new run (new SQLite file)
+    POST /api/playback/start | stop, GET /api/playback   story mode: replay a recorded run, narrated
     GET  /ui                                          React topology / flow-graph page
 
 Every GET accepts ?run=<name> to replay a recorded run from its SQLite file.
@@ -33,6 +34,7 @@ from logpulse.eval import live
 from logpulse.online import incidents as inc_mod
 from logpulse.online.detector import BASELINES, MODEL_DETECTORS, Pipeline
 from logpulse.online.incidents import blamed_service
+from logpulse.online.playback import GOLD_RUN, Player
 from logpulse.online.sessionizer import CALL_RE
 from logpulse.paths import ARTIFACTS, LIVE_RUNS, ROOT, RUNS
 
@@ -50,7 +52,7 @@ DETECTORS = MODEL_DETECTORS + BASELINES
 
 torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "2")))
 app = FastAPI(title="LogPulse detector")
-state: dict = {"pipeline": None, "stop": threading.Event(), "errors": 0}
+state: dict = {"pipeline": None, "stop": threading.Event(), "errors": 0, "player": None}
 
 
 def start(run: str, mode: str):
@@ -413,6 +415,50 @@ def reset(body: dict = Body(...)):
     else:
         start(run, mode)
     return {"run": run, "mode": mode, "version": state["pipeline"].version}
+
+
+# ------------------------------------------------------------------ story mode
+def _restart(name: str):
+    mode = "detect" if (ART_DIR / "deeplog.pt").exists() else "collect"
+    p = state["pipeline"]
+    if p is not None:
+        with p.lock:
+            start(name, mode)
+    else:
+        start(name, mode)
+
+
+@app.post("/api/playback/start")
+def playback_start(body: dict = Body(default={})):
+    """Replay a recorded run through the pipeline as a new live run, with narrated chapters."""
+    old = state.get("player")
+    if old is not None and old.active:
+        old.stop()
+        old.thread.join(timeout=5)
+    try:
+        pl = Player(body.get("run") or GOLD_RUN, float(body.get("speed", 1.0)), lambda: state["pipeline"], _restart)
+    except (FileNotFoundError, ValueError) as e:
+        raise HTTPException(404, str(e))
+    state["player"] = pl
+    pl.start()
+    _story_cache.clear()
+    return pl.status()
+
+
+@app.post("/api/playback/stop")
+def playback_stop():
+    pl = state.get("player")
+    if pl is not None:
+        pl.stop()
+    return {"stopped": pl is not None}
+
+
+@app.get("/api/playback")
+def playback_status():
+    pl = state.get("player")
+    if pl is None:
+        return {"active": False, "finished": False, "chapter": None, "gold_run": GOLD_RUN}
+    return {**pl.status(), "gold_run": GOLD_RUN}
 
 
 @app.post("/api/admin/export")

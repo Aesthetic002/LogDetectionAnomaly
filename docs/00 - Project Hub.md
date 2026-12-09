@@ -67,7 +67,7 @@ Four research questions and six objectives with measurable targets; full table i
 
 | # | Objective | Target |
 |---|---|---|
-| O1 | Detect injected faults, including the silent ones | ≥ 6 of 7 fault types |
+| O1 | Detect injected faults, including the silent ones | ≥ 5 of the 6 fault types F1–F6 |
 | O2 | Detect fast | median ≤ 5 s |
 | O3 | Stay quiet on healthy traffic and through a deploy | ≤ 1 false incident / h |
 | O4 | Explain every incident in plain English | service, broken step, impact, ≤ 20 evidence lines |

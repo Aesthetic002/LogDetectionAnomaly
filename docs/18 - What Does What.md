@@ -123,6 +123,7 @@ The four middle DeepLog variants exist for the ablation study; the dashboard foc
 | **models/** `template_matcher.py` | Improvement 1 + the unseen-template policies P1–P4 |
 | **online/** `ingest_api.py` | FastAPI app on :9000: `/ingest`, all `/api/*` endpoints (incl. `/api/incident_cards`, `/api/story`), run reset/export, fault proxy, `/ui` |
 | **online/** `incidents.py` | Incident grouping, plain-English incident cards, incident-level scoreboard (who caught each fault, false incidents, requests flagged during a deploy) |
+| **online/** `playback.py` | Story mode: replays a recorded run through the live pipeline at its original pace, adds the ground truth on time, and narrates chapters built from the faults (`/api/playback`) |
 | **online/** `detector.py` | `Pipeline`: the whole online flow from the table above + B1/B2/B3 + all model detectors |
 | **online/** `parser.py` | Online Drain3 (frozen training tree that keeps learning; flags unseen IDs) |
 | **online/** `sessionizer.py` | Reorder buffer, trace open/close, late-event re-open |
@@ -157,7 +158,8 @@ The four middle DeepLog variants exist for the ablation study; the dashboard foc
 | `scripts/demo.py` | One-command demo: F1 → F3 → F7, then scoring and incident reports |
 | `scripts/demo_summary.py` | Prints the per-fault detection table and F7 alert counts for one run |
 | `scripts/story.py` | The run's story: who caught each fault and how fast, false incidents, deploy check, incident cards → `reports/incidents/<run>__story.md` |
-| `scripts/playback.py` | Replays a recorded run through the real detector at its original pace (no Docker); starts the detector and dashboard if needed |
+| `scripts/playback.py` | Story mode from the terminal: starts the detector and dashboard if needed, plays a recorded run (no Docker), prints each chapter, then the story |
+| `site/index.html` | One-page project site (problem, route picture, results, example incident card, objectives); self-contained, open it in a browser |
 | `scripts/load.py` | Load generator (Poisson arrivals, seeded) |
 | `scripts/run_live_protocol.py` | Records the normal / tuning / test runs of the measurement protocol |
 | `scripts/score_live.py` | Wrapper for `eval/score_live.py` |

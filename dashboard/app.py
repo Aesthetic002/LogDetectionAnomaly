@@ -50,6 +50,15 @@ st.markdown("""<style>
 table.grid{border-collapse:collapse;width:100%;font-size:13.5px}
 table.grid th,table.grid td{border:1px solid rgba(128,128,128,.3);padding:6px 8px;text-align:center}
 table.grid td:first-child,table.grid th:first-child{text-align:left}
+.story{border-radius:10px;padding:12px 16px;margin:4px 0 6px 0;background:rgba(42,120,214,.12);
+       border:1px solid rgba(42,120,214,.45);font-size:15px;line-height:1.5}
+.story-k{font-size:11.5px;letter-spacing:.06em;opacity:.75;font-weight:600}
+.story-t{font-size:21px;font-weight:700;margin:2px 0 4px 0}
+.story-w{margin-top:4px}
+.tlrow{margin:2px 0 4px 0}
+.tl{display:inline-block;font-size:12px;padding:2px 9px;margin:2px 4px 2px 0;border-radius:10px;
+    border:1px solid rgba(128,128,128,.4);opacity:.6}
+.tl.done{opacity:.85;background:rgba(128,128,128,.15)}.tl.on{opacity:1;background:#2a78d6;color:#fff;border-color:#2a78d6}
 table.grid td.hit{background:rgba(12,163,12,.16)}table.grid td.miss{background:rgba(208,59,59,.10);opacity:.8}
 </style>""", unsafe_allow_html=True)
 
@@ -82,11 +91,32 @@ st.sidebar.title("LogPulse")
 runs = get("/api/runs") or []
 status = get("/api/status") or {}
 live_run = status.get("run")
-choice = st.sidebar.selectbox("Run", ["● live"] + [r for r in runs if r != live_run],
-                              help="Pick a recorded run to replay it")
+choice = st.sidebar.selectbox("Run", ["● live"] + [r for r in runs if r != live_run], key="run_choice",
+                              help="Pick a recorded run to look at it")
 RUN = None if choice == "● live" else choice
 st.sidebar.caption(f"live run: `{live_run}` · mode `{status.get('mode')}` · model `{(status.get('version') or {}).get('model')}`")
 refresh = st.sidebar.slider("Refresh (s)", 1, 10, 2)
+
+st.sidebar.divider()
+st.sidebar.subheader("Story mode")
+_pb0 = get("/api/playback") or {}
+_story_runs = [r for r in runs if not r.startswith(("story_", "playback_", "idle"))]
+_gold = _pb0.get("gold_run", "fixcheck2")
+_srun = st.sidebar.selectbox("Recorded run to play", _story_runs,
+                             index=_story_runs.index(_gold) if _gold in _story_runs else 0)
+
+
+def _play():
+    post("/api/playback/start", json={"run": _srun, "speed": 1})
+    st.session_state["run_choice"] = "● live"
+
+
+_c1, _c2 = st.sidebar.columns(2)
+_c1.button("▶ Play story", on_click=_play, width="stretch", type="primary")
+if _c2.button("■ Stop", width="stretch"):
+    post("/api/playback/stop")
+st.sidebar.caption("Replays a recorded run through the detector as a new live run, with narration on the "
+                   "Overview tab. The gold run takes about 7 minutes. No Docker needed.")
 templates = {t["event_id"]: t for t in (get("/api/templates", run=RUN) or [])}
 
 tab_story, tab_live, tab_inv, tab_flow, tab_tpl, tab_inc, tab_bench = st.tabs(
@@ -122,6 +152,35 @@ def incident_card(c):
     with st.expander(f"Evidence: {len(c['evidence'])} raw lines of request {c['trace_id']}"):
         st.code("\n".join(f"{_hms(e['ts'])} {e['where']:<18} {e['level']:<5} {e['msg']}" + ("   ◀ broke here" if e["bad"] else "")
                            for e in c["evidence"]), language=None)
+
+
+def _mmss(sec):
+    sec = int(sec or 0)
+    return f"{sec // 60}:{sec % 60:02d}"
+
+
+def narration():
+    pb = get("/api/playback") or {}
+    ch = pb.get("chapter")
+    if not ch or not (pb.get("active") or pb.get("finished")):
+        return
+    if (get("/api/status") or {}).get("run") != pb.get("name"):
+        return  # the live run moved on since the story was played
+    total = len(pb["chapters"]) + 1  # + the scoreboard
+    head = ("STORY MODE · finished" if pb.get("finished") else
+            f"STORY MODE · chapter {ch['n']} of {total} · {_mmss(pb['elapsed_s'])} / {_mmss(pb['duration_s'])}")
+    st.markdown(f'<div class="story"><div class="story-k">{head} · run <code>{pb["run"]}</code></div>'
+                f'<div class="story-t">{ch["title"]}</div><div>{ch["say"]}</div>'
+                f'<div class="story-w"><b>Watch:</b> {ch["watch"]}</div></div>', unsafe_allow_html=True)
+    chips = []
+    for c in pb["chapters"]:
+        if c["key"] == "after":  # pauses between faults are narrated, not shown on the timeline
+            continue
+        cls = "on" if c["n"] == ch["n"] else ("done" if c["end"] <= pb["elapsed_s"] else "")
+        chips.append(f'<span class="tl {cls}">{c["title"].split(":")[0]}</span>')
+    chips.append(f'<span class="tl {"on" if pb.get("finished") else ""}">Scoreboard</span>')
+    st.markdown('<div class="tlrow">' + "".join(chips) + "</div>", unsafe_allow_html=True)
+    st.progress(min(1.0, pb.get("progress", 0.0)))
 
 
 def who_caught(story):
@@ -181,6 +240,8 @@ with tab_story:
 
     @st.fragment(run_every=refresh)
     def overview():
+        if RUN is None:
+            narration()
         inc = get("/api/incident_cards", run=RUN) or {"cards": [], "open": 0, "n_suspects": 0}
         story = get("/api/story", run=RUN) or {}
         if RUN:
