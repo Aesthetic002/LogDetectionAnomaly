@@ -18,7 +18,7 @@ keyword, error-rate and health-check alerting.
 |---|---|
 | RQ1 Silent failures: does a model of normal request flow catch what conventional alerts miss? | Skipped-step fault (F3) caught in seconds; keyword and error-rate alerts stay silent |
 | RQ2 Changing logs: does it stay accurate when messages change? | BGL chronological F1 **0.19 → 0.73** (vanilla DeepLog → ours), about 2× the best classical model (0.36) |
-| RQ3 Honest evaluation: when do classical models win? | On HDFS, Random Forest reaches 0.998; we report it, not hide it |
+| RQ3 Honest evaluation: when do classical models win? | On HDFS, Random Forest reaches 0.998; we report it, not hide it. On BGL a random split inflates RF from 0.35 to 0.99, so we use time-ordered splits |
 | RQ4 On-call usability: fast, quiet, explained? | Median time to detect, false incidents per hour and lines to read, measured per run |
 
 Objectives with targets and the full story: [docs/20 — Project Story and Objectives](docs/20%20-%20Project%20Story%20and%20Objectives.md).

@@ -1,6 +1,7 @@
 """One-command demo (~8 min): known-good scenarios from the demo script in docs/12.
 
     python scripts/demo.py            # then open http://localhost:8501 (and :9000/ui)
+    python scripts/demo.py faults_rest --faults F2 F4 F5 F6   # measure other faults, 60 s each, 30 s apart
 
   0:00  warm-up, normal traffic (topology all green)
   1:00  F1 Slow payment        error-visible: keyword alert AND our model fire
@@ -8,6 +9,7 @@
   4:00  F7 Deploy reworded logs  vanilla DeepLog alerts on every request, ours stays calm
   6:30  restore, run exported + scored, incident reports written
 """
+import argparse
 import subprocess
 import sys
 import time
@@ -20,19 +22,34 @@ DET, CHAOS = "http://localhost:9000", "http://localhost:9100"
 STEPS = [(60, None, 0), (0, "F1", 60), (30, None, 0), (0, "F3", 60), (30, None, 0), (0, "F7", 150), (30, None, 0)]
 
 
+def steps_for(faults, dur, gap):
+    """Warm-up, then each fault for `dur` s (F7: 150 s) with `gap` s of normal traffic after it."""
+    out = [(60, None, 0)]
+    for f in faults:
+        out += [(0, f, 150 if f == "F7" else dur), (gap, None, 0)]
+    return out
+
+
 def say(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
 
 def main():
-    run = sys.argv[1] if len(sys.argv) > 1 else time.strftime("demo_%H%M")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run", nargs="?", default=time.strftime("demo_%H%M"))
+    ap.add_argument("--faults", nargs="+", help="fault ids in order (default: the F1, F3, F7 demo)")
+    ap.add_argument("--dur", type=int, default=60, help="seconds per fault (F7 always 150)")
+    ap.add_argument("--gap", type=int, default=30, help="seconds of normal traffic after each fault")
+    args = ap.parse_args()
+    run = args.run
+    steps = steps_for(args.faults, args.dur, args.gap) if args.faults else STEPS
     httpx.post(f"{CHAOS}/restore", timeout=120)
     httpx.post(f"{DET}/api/admin/reset", json={"run": run, "mode": "detect"}, timeout=900).raise_for_status()
-    total = sum(w + d for w, _, d in STEPS) + 10
+    total = sum(w + d for w, _, d in steps) + 10
     load = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "load.py"), "--rate", "10", "--duration", str(total)],
                             stdout=subprocess.DEVNULL)
     say(f"run '{run}' started — dashboard http://localhost:8501 · React page http://localhost:9000/ui")
-    for wait, fault, dur in STEPS:
+    for wait, fault, dur in steps:
         if wait:
             say(f"normal traffic {wait}s")
             time.sleep(wait)

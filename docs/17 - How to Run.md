@@ -108,6 +108,8 @@ To look at a recorded run without replaying it, start the dashboard and pick the
 .venv/Scripts/python scripts/demo.py            # optional run name: scripts/demo.py my_demo
 ```
 
+To measure other faults with the same scoring, pass them in order: `scripts/demo.py faults_rest --faults F2 F4 F5 F6` (60 s per fault, 30 s of normal traffic after each; `--dur` and `--gap` change those; about 7 minutes). The who-caught-it table at the end then has one row per fault.
+
 Open these **while it runs**:
 - **http://localhost:8501**: Streamlit dashboard (main screen)
 - **http://localhost:9000/ui**: React page (animated topology, flow graph, lanes)

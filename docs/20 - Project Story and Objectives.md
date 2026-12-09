@@ -81,6 +81,18 @@ On BGL most of the jump comes from *not* treating new INFO-level templates as an
 
 **RQ3 — classical models are strong on HDFS.** With a chronological split, Random Forest and Decision Tree reach F1 0.998 on HDFS while DeepLog reaches 0.3–0.6 depending on seed. We say this openly; a 2025 Q1 study (Ali et al., EMSE) found the same. DeepLog's value is that it needs no labels and it catches order faults (F3) that count-based models cannot see.
 
+**RQ3: a random split flatters every model on BGL (E3).** Same parse, same models, one seed; only the split changes. On BGL, log messages change over time, so testing on randomly chosen windows lets models see "the future" during training:
+
+| BGL, F1 | Random split | Chronological | Inflation |
+|---|---|---|---|
+| Random Forest | 0.99 | 0.35 | +0.64 |
+| Logistic regression | 0.99 | 0.23 | +0.76 |
+| Decision tree | 0.97 | 0.26 | +0.71 |
+| PCA | 0.86 | 0.40 | +0.46 |
+| DeepLog | 0.52 | 0.19 | +0.33 |
+
+On HDFS, whose messages do not drift, the split barely matters for the supervised models (RF 0.998 both ways; DeepLog 0.67 vs 0.59). So the split matters exactly when logs change, which is the setting LogPulse is built for. Figure: `reports/figures/fig_random_vs_chrono.png`. E3 fits the parser on all data (it isolates the split), so its chronological numbers differ slightly from E2's honest-parse table above.
+
 **RQ1 / RQ4 — live, incident level.** Gold run `fixcheck2` (7.2 min: F1 slow payment, F3 skipped stock step, F7 deploy), scored with `scripts/story.py`, and the same run replayed through the detector with `scripts/playback.py`:
 
 | Fault | Keyword | Error rate | Health check | Vanilla DeepLog | **LogPulse** |
@@ -104,7 +116,7 @@ Playback of the same run: F1 4.2 s, F3 3.3 s, 12 requests flagged during the dep
 | O3 ≤ 1 false incident / h | not measurable yet: 1 false incident in a 4-minute fault-free window |
 | O4 explained | met: every incident has a card with the broken step, impact and evidence |
 | O5 BGL above classical | met: 0.73 vs 0.36 |
-| O6 honest evaluation | chronological splits used for HDFS/BGL; the random-split comparison (E3) is not in results.csv yet |
+| O6 honest evaluation | **met**: chronological splits throughout; E3 shows a random split inflates BGL F1 by 0.33–0.76 per model, and barely changes HDFS |
 
 ## How the pieces map to the questions
 
