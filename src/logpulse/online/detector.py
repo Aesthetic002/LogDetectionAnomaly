@@ -123,12 +123,16 @@ class Pipeline:
             batch = []
             while self.inbox:
                 batch.extend(self.inbox.popleft())
-            self._ingest(batch, now)
-            released = self.sess.release(now)
-            self._score_steps(released, now)
-            self._close(self.sess.due(now), now)
+            t = [time.perf_counter()]
+            self._ingest(batch, now); t.append(time.perf_counter())
+            released = self.sess.release(now); t.append(time.perf_counter())
+            self._score_steps(released, now); t.append(time.perf_counter())
+            due = self.sess.due(now)
+            self._close(due, now); t.append(time.perf_counter())
             self._flush_templates()
-            self.con.commit()
+            self.con.commit(); t.append(time.perf_counter())
+            self.last_tick = {"lines": len(batch), "released": len(released), "closed": len(due),
+                              **{k: round(t[i + 1] - t[i], 2) for i, k in enumerate(("ingest", "release", "score", "close", "commit"))}}
 
     def _ingest(self, records, now):
         raw_rows, ev_rows = [], []

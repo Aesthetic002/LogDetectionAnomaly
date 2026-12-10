@@ -18,6 +18,11 @@ from __future__ import annotations
 
 import json
 import os
+
+# One thread for torch/BLAS: the model scores small batches, and a pool of spinning worker threads
+# per calling thread starved the tick loop until the detector fell minutes behind.
+for _v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 import threading
 import time
 import traceback
@@ -37,6 +42,8 @@ from logpulse.online.incidents import blamed_service
 from logpulse.online.playback import GOLD_RUN, Player
 from logpulse.online.sessionizer import CALL_RE
 from logpulse.paths import ARTIFACTS, LIVE_RUNS, ROOT, RUNS
+
+torch.set_num_threads(1)
 
 ART_DIR = Path(os.environ.get("LOGPULSE_ARTIFACTS", ARTIFACTS / "demo"))
 CHAOS_URL = os.environ.get("CHAOS_URL", "http://localhost:9100")
@@ -71,7 +78,7 @@ def _loop():
             if p is not None:
                 p.tick()
                 if time.time() - t0 > 2:
-                    print(f"[detector] slow tick: {time.time() - t0:.1f}s", flush=True)
+                    print(f"[detector] slow tick: {time.time() - t0:.1f}s {getattr(p, 'last_tick', '')}", flush=True)
         except Exception:  # keep ingesting even if one batch is bad
             state["errors"] += 1
             traceback.print_exc()
