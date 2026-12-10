@@ -99,7 +99,8 @@ def _health_loop():
 
 @app.on_event("startup")
 def _startup():
-    run = os.environ.get("LOGPULSE_RUN", "default")
+    # a fresh small run on every start; reopening one ever-growing run made the first page load time out
+    run = os.environ.get("LOGPULSE_RUN") or time.strftime("idle_%m%d_%H%M%S")
     mode = os.environ.get("LOGPULSE_MODE", "detect" if (ART_DIR / "deeplog.pt").exists() else "collect")
     start(run, mode)
     threading.Thread(target=_loop, daemon=True).start()
@@ -110,6 +111,9 @@ def _startup():
 @app.post("/ingest")
 async def ingest(request: Request):
     body = await request.json()
+    pl = state.get("player")
+    if pl is not None and pl.active:  # story mode: keep live traffic out of the replayed run
+        return {"ok": True, "ignored": "story mode is playing"}
     state["pipeline"].submit(body)
     return {"ok": True}
 
