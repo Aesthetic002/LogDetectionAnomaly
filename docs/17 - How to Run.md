@@ -162,6 +162,10 @@ React page http://localhost:9000/ui: buttons **topology** (animated, live), **fl
 
 Details of each fault: [[16 - Fault Catalogue Explained]].
 
+**Easiest way (one command):** `.venv/Scripts/python scripts/live.py` starts a fresh live run and steady checkout traffic until Ctrl+C. Then click faults on the dashboard: Live tab → *7 · Fault control* (click a fault again to end it early; Ctrl+C restores every fault). It finds the detector on port 9000 or 7900 by itself.
+
+The manual way:
+
 ```bash
 # load in one terminal (Ctrl+C to stop); --duration 0 = forever
 .venv/Scripts/python scripts/load.py --rate 10
