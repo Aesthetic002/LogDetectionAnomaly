@@ -7,7 +7,7 @@ status: runbook — tested on Windows 11 + Docker Desktop
 
 # How to Run
 
-Related: [[16 - Fault Catalogue Explained]] · [[18 - What Does What]] · [[08 - Tech Stack and Repo Structure]]
+Related: [[21 - Demo Day Guide]] (the short version for presenting) · [[16 - Fault Catalogue Explained]] · [[18 - What Does What]] · [[08 - Tech Stack and Repo Structure]]
 
 Step-by-step commands for everything that exists in the repo, from a fresh machine to a live demo. Commands are written for **Git Bash on Windows** (the team's setup); the Linux/macOS differences are noted. Run everything from the repo root (`LogDetecion/`) unless a step says `cd deploy`.
 
