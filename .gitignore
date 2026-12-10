@@ -15,3 +15,6 @@ reports/incidents/*.md
 *.db-shm
 node_modules/
 reports/report_content.json
+
+# machine-specific compose settings (ports)
+deploy/.env

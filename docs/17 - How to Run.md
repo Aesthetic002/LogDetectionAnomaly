@@ -288,7 +288,7 @@ Live run databases are written inside Docker (volume `logpulse_runs`) and copied
 |---|---|
 | `docker` commands hang or fail | Docker Desktop not running; start it and wait |
 | Containers fail to start, mention fluentd | Start Fluent Bit first: `docker compose up -d fluent-bit` |
-| `ports are not available … 9000` (or 9100), *access permissions* | Windows reserved that port range (check: `netsh interface ipv4 show excludedportrange protocol=tcp`). Use other host ports: `DETECTOR_PORT=7900 CHAOS_PORT=7910 docker compose up -d` in `deploy/`, and the same two variables for `scripts/demo.py`. Containers still talk to each other on 9000/9100. |
+| `ports are not available … 9000` (or 9100), *access permissions* | Windows reserved that port range (check: `netsh interface ipv4 show excludedportrange protocol=tcp`). Use other host ports: `DETECTOR_PORT=7900 CHAOS_PORT=7910 docker compose up -d` in `deploy/`, and the same two variables for `scripts/demo.py`. To make it permanent on that machine, put the two lines `DETECTOR_PORT=7900` and `CHAOS_PORT=7910` in `deploy/.env` (not committed); `scripts/live.py` finds 7900 by itself. Containers still talk to each other on 9000/9100. |
 | Dashboard red box "API … Connection refused" | Detector still starting (10–20 s) or crashed: `docker compose logs detector --tail 30` |
 | `/api/status` says `"mode":"collect"` | No model in `artifacts/demo/`; see [[#6. Retraining the demo model|section 6]] |
 | F7 button errors "payment-v2 container missing" | `docker compose --profile deploy create payment-v2` |
